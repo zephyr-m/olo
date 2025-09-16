@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  # ArangoDB база данных
+  arangodb:
+    image: arangodb/arangodb:3.11.0
+    container_name: mobile-rag-arangodb
+    environment:
+      - ARANGO_ROOT_PASSWORD=rootpassword123
+      - ARANGO_NO_AUTH=0
+    ports:
+      - "8529:8529"
+    volumes:
+      - arangodb_data:/var/lib/arangodb3
+      - arangodb_apps:/var/lib/arangodb3-apps
+    networks:
+      - rag-network
+
+  # FastAPI приложение
+  rag-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mobile-rag-server
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8000
+      - DEBUG=true
+      - ARANGODB_URL=http://arangodb:8529
+      - ARANGODB_USERNAME=root
+      - ARANGODB_PASSWORD=rootpassword123
+      - ARANGODB_DATABASE=mobile_rag
+      - MCP_ENABLED=true
+      - MCP_HOST=localhost
+      - MCP_PORT=3001
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+    networks:
+      - rag-network
+    depends_on:
+      - arangodb
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+networks:
+  rag-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 192.168.100.0/24
+
+volumes:
+  arangodb_data:
+  arangodb_apps:
