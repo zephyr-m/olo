@@ -1,10 +1,10 @@
 """Роутеры для чата"""
 from fastapi import APIRouter, HTTPException, Depends
 from models.schemas import ChatRequest, ChatResponse
-from services.rag_service import rag_service
+from services.rag_service_simple import simple_rag_service
 from database.connection import db_manager
 
-router = APIRouter(prefix="/chat", tags=["chat"])
+router = APIRouter(tags=["chat"])
 
 
 def get_database():
@@ -14,11 +14,11 @@ def get_database():
     return db_manager.get_database()
 
 
-@router.post("/", response_model=ChatResponse)
+@router.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest, db=Depends(get_database)):
     """Основной endpoint для RAG системы"""
     try:
-        result = rag_service.process_chat(
+        result = simple_rag_service.process_chat(
             message=request.message,
             user_id=request.user_id,
             model=request.model
@@ -27,4 +27,9 @@ async def chat(request: ChatRequest, db=Depends(get_database)):
         return ChatResponse(**result)
         
     except Exception as e:
-        raise HTTPException(status_code=500, detail="Внутренняя ошибка сервера")
+        import traceback
+        import logging
+        logger = logging.getLogger(__name__)
+        error_details = traceback.format_exc()
+        logger.error(f"Ошибка в chat endpoint: {e}\n{error_details}")
+        raise HTTPException(status_code=500, detail=f"Ошибка: {str(e)}")

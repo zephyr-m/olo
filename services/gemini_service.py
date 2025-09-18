@@ -57,11 +57,23 @@ class GeminiService:
         
         try:
             response = model.generate_content(prompt)
-            usage = response.usage_metadata
             
-            input_tokens = usage.prompt_token_count if usage else 0
-            output_tokens = usage.candidates_token_count if usage else 0
-            total_tokens = usage.total_token_count if usage else 0
+            # Безопасное получение метаданных использования
+            try:
+                usage = getattr(response, 'usage_metadata', None)
+                if usage:
+                    input_tokens = getattr(usage, 'prompt_token_count', 0)
+                    output_tokens = getattr(usage, 'candidates_token_count', 0) 
+                    total_tokens = getattr(usage, 'total_token_count', 0)
+                else:
+                    # Fallback для старых версий API
+                    input_tokens = 0
+                    output_tokens = 0
+                    total_tokens = 0
+            except AttributeError:
+                input_tokens = 0
+                output_tokens = 0
+                total_tokens = 0
             
             tokens_info = {
                 "input": input_tokens,

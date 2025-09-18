@@ -257,17 +257,17 @@
             </div>
 
             <div class="quick-buttons">
-                <button class="quick-btn" onclick="sendQuickMessage('Что у тебя есть в базе знаний?')">
-                    📚 База знаний
+                <button class="quick-btn" onclick="sendQuickMessage('Добавь документ в коллекцию идеи')">
+                    📄 Добавить
                 </button>
-                <button class="quick-btn" onclick="sendQuickMessage('Создай коллекцию идеи')">
-                    🗂️ Создать БД
+                <button class="quick-btn" onclick="sendQuickMessage('Покажи все коллекции')">
+                    📋 Коллекции
                 </button>
-                <button class="quick-btn" onclick="sendQuickMessage('Найди курс доллара')">
-                    🌐 Веб-поиск
+                <button class="quick-btn" onclick="sendQuickMessage('Обнови документ 123')">
+                    ✏️ Редактировать
                 </button>
-                <button class="quick-btn" onclick="sendQuickMessage('Покажи статистику')">
-                    📊 Статистика
+                <button class="quick-btn" onclick="sendQuickMessage('Удали документ 123')">
+                    🗑️ Удалить
                 </button>
             </div>
 
@@ -282,9 +282,8 @@
     </div>
 
     <script>
-        const API_BASE = 'http://localhost:8000';
-        // Для тестирования рефакторированной версии используйте порт 8001
-        // const API_BASE = 'http://localhost:8001';
+        // const API_BASE = 'http://localhost:8000';  // Старая версия
+        const API_BASE = 'http://localhost:8003';  // Рефакторированная версия
         let isLoading = false;
 
         window.onload = function() {

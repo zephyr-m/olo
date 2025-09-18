@@ -1,31 +1,37 @@
 """Конфигурация приложения"""
 import os
 from typing import Dict, Any
-from pydantic import BaseSettings
 
 
-class Settings(BaseSettings):
-    # Database
-    arangodb_url: str = "http://localhost:8529"
-    arangodb_database: str = "mobile_rag"
-    arangodb_username: str = "root"
-    arangodb_password: str = "rootpassword123"
-    
-    # Gemini
-    gemini_api_key: str = ""
-    
-    # Server
-    host: str = "0.0.0.0"
-    port: int = 8000
-    
-    # Chat
-    chat_history_limit: int = 15
-    document_search_limit: int = 3
-    cleanup_days: int = 7
-    
-    class Config:
-        env_file = ".env"
-        env_prefix = ""
+class Settings:
+    """Настройки приложения"""
+    def __init__(self):
+        # Загружаем .env файл
+        from dotenv import load_dotenv
+        load_dotenv()
+        
+        # Database
+        self.arangodb_url = os.getenv('ARANGODB_URL', 'http://localhost:8529')
+        self.arangodb_database = os.getenv('ARANGODB_DATABASE', 'mobile_rag')
+        self.arangodb_username = os.getenv('ARANGODB_USERNAME', 'root')
+        self.arangodb_password = os.getenv('ARANGODB_PASSWORD', 'rootpassword123')
+        
+        # Gemini
+        self.gemini_api_key = os.getenv('GEMINI_API_KEY', '')
+        
+        # Server
+        self.host = os.getenv('HOST', '0.0.0.0')
+        self.port = int(os.getenv('PORT', 8000))
+        
+        # Chat
+        self.chat_history_limit = int(os.getenv('CHAT_HISTORY_LIMIT', 15))
+        self.document_search_limit = int(os.getenv('DOCUMENT_SEARCH_LIMIT', 3))
+        self.cleanup_days = int(os.getenv('CLEANUP_DAYS', 7))
+        
+        # Отладочная информация
+        print(f"🔑 Gemini API Key: {'✅ Настроен' if self.gemini_api_key and self.gemini_api_key != 'your_gemini_api_key_here' else '❌ Не настроен'}")
+        print(f"🗄️ ArangoDB: {self.arangodb_url}")
+        print(f"🌐 Сервер: {self.host}:{self.port}")
 
 
 # Константы

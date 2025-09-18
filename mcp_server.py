@@ -49,19 +49,24 @@ class MCPServer:
         """Нормализует имя коллекции для ArangoDB"""
         import re
         
-        # Простая транслитерация кириллицы
-        cyrillic_map = {
-            'а': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'д': 'd', 'е': 'e', 'ё': 'yo', 'ж': 'zh',
-            'з': 'z', 'и': 'i', 'й': 'y', 'к': 'k', 'л': 'l', 'м': 'm', 'н': 'n', 'о': 'o',
-            'п': 'p', 'р': 'r', 'с': 's', 'т': 't', 'у': 'u', 'ф': 'f', 'х': 'h', 'ц': 'ts',
-            'ч': 'ch', 'ш': 'sh', 'щ': 'sch', 'ъ': '', 'ы': 'y', 'ь': '', 'э': 'e',
-            'ю': 'yu', 'я': 'ya'
-        }
-        
-        # Преобразуем кириллицу
-        for cyr, lat in cyrillic_map.items():
-            name = name.replace(cyr, lat)
-            name = name.replace(cyr.upper(), lat.upper())
+        # Используем unidecode если доступен, иначе простая транслитерация
+        try:
+            from unidecode import unidecode
+            name = unidecode(name)
+        except ImportError:
+            # Простая транслитерация кириллицы
+            cyrillic_map = {
+                'а': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'д': 'd', 'е': 'e', 'ё': 'yo', 'ж': 'zh',
+                'з': 'z', 'и': 'i', 'й': 'y', 'к': 'k', 'л': 'l', 'м': 'm', 'н': 'n', 'о': 'o',
+                'п': 'p', 'р': 'r', 'с': 's', 'т': 't', 'у': 'u', 'ф': 'f', 'х': 'h', 'ц': 'ts',
+                'ч': 'ch', 'ш': 'sh', 'щ': 'sch', 'ъ': '', 'ы': 'y', 'ь': '', 'э': 'e',
+                'ю': 'yu', 'я': 'ya'
+            }
+            
+            # Преобразуем кириллицу
+            for cyr, lat in cyrillic_map.items():
+                name = name.replace(cyr, lat)
+                name = name.replace(cyr.upper(), lat.upper())
         
         # Оставляем только английские буквы, цифры и подчеркивания
         name = re.sub(r'[^a-zA-Z0-9_]', '_', name)
@@ -75,18 +80,28 @@ class MCPServer:
         return name[:64]  # ArangoDB лимит 64 символа
     
     async def create_collection(self, name: str, collection_type: str = "document") -> Dict:
-        """Создание новой коллекции"""
+        """Создание новой коллекции с нормализацией имени"""
         if not self.db:
             return {"error": "База данных недоступна"}
         
         try:
-            if collection_type == "edge":
-                collection = self.db.create_collection(name, edge=True)
-            else:
-                collection = self.db.create_collection(name)
+            # Нормализуем имя коллекции
+            original_name = name
+            normalized_name = self.normalize_collection_name(name)
             
-            logger.info(f"MCP: Создана коллекция {name}")
-            return {"success": True, "collection": name, "type": collection_type}
+            if collection_type == "edge":
+                collection = self.db.create_collection(normalized_name, edge=True)
+            else:
+                collection = self.db.create_collection(normalized_name)
+            
+            logger.info(f"MCP: Создана коллекция {normalized_name} (из '{original_name}')")
+            return {
+                "success": True, 
+                "collection": normalized_name, 
+                "original_name": original_name,
+                "normalized": original_name != normalized_name,
+                "type": collection_type
+            }
         except Exception as e:
             return {"error": f"Ошибка создания коллекции: {str(e)}"}
     

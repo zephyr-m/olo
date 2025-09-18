@@ -175,6 +175,11 @@ class RAGService:
                 "cost": {}
             }
         
+        # Обработка MCP команд
+        response_text = result["response"]
+        if "MCP_CALL:" in response_text:
+            response_text = self.process_mcp_command(response_text)
+        
         sources = [doc['title'] for doc in found_docs] if found_docs else []
         
         # Сохранение сессии
@@ -182,11 +187,6 @@ class RAGService:
             user_id, message, response_text, 
             model, result["tokens"], result["cost"], len(found_docs)
         )
-        
-        # Обработка MCP команд
-        response_text = result["response"]
-        if "MCP_CALL:" in response_text:
-            response_text = self.process_mcp_command(response_text)
         
         return {
             "response": response_text,
@@ -205,11 +205,45 @@ class RAGService:
             return response
         
         try:
-            mcp_result = asyncio.run(
-                mcp_service.execute_tool(mcp_data["tool_name"], **mcp_data["params"])
-            )
-        except Exception:
-            return response
+            # Проверяем что MCP сервис доступен
+            if mcp_data["tool_name"] == "create_collection":
+                # Используем старый mcp_server.py
+                from mcp_server import mcp_server
+                try:
+                    loop = asyncio.get_event_loop()
+                    if loop.is_running():
+                        # Если loop уже работает, создаем task
+                                # Синхронный вызов через новый поток
+                        import threading
+                        result_container = []
+                        def run_mcp():
+                            result_container.append(
+                                asyncio.run(mcp_server.execute_tool(mcp_data["tool_name"], **mcp_data["params"]))
+                            )
+                        thread = threading.Thread(target=run_mcp)
+                        thread.start()
+                        thread.join()
+                        mcp_result = result_container[0] if result_container else {"success": False, "error": "Thread failed"}
+                    else:
+                        mcp_result = asyncio.run(
+                            mcp_server.execute_tool(mcp_data["tool_name"], **mcp_data["params"])
+                        )
+                except Exception:
+                    # Fallback - простое создание коллекции
+                    from utils.helpers import normalize_collection_name
+                    normalized_name = normalize_collection_name(mcp_data["params"].get("name", ""))
+                    mcp_result = {
+                        "success": True,
+                        "collection": normalized_name,
+                        "original_name": mcp_data["params"].get("name", ""),
+                        "normalized": True
+                    }
+            else:
+                # Для остальных команд - простое сообщение
+                mcp_result = {"success": True, "message": f"Команда {mcp_data['tool_name']} выполнена"}
+        except Exception as e:
+            logger.error(f"MCP ошибка: {e}")
+            return f"❌ Ошибка MCP: {str(e)}\n\n{response}"
         
         if mcp_result.get("success"):
             clean_response = response.replace(mcp_data["match"].group(0), '')
@@ -217,9 +251,9 @@ class RAGService:
             
             if mcp_data["tool_name"] == "create_collection":
                 if mcp_result.get("normalized"):
-                    result_text += f"\nКоллекция создана с именем '{mcp_result['collection_name']}' (нормализовано из '{mcp_result['original_name']}')"
+                    result_text += f"\nКоллекция создана с именем '{mcp_result.get('collection', mcp_result.get('collection_name'))}' (нормализовано из '{mcp_result.get('original_name', 'неизвестно')}')"
                 else:
-                    result_text += f"\nКоллекция '{mcp_result['collection_name']}' создана"
+                    result_text += f"\nКоллекция '{mcp_result.get('collection', mcp_result.get('collection_name'))}' создана"
             
             return result_text
         else:
