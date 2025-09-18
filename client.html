@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mobile RAG API Test Client</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .endpoint-section {
+            border: 1px solid #ddd;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+        }
+        .response-area {
+            margin-top: 10px;
+            background-color: #f5f5f5;
+            padding: 10px;
+            border-radius: 3px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .form-group {
+            margin-bottom: 10px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+        }
+        .form-group input, .form-group textarea {
+            width: 100%;
+            padding: 8px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        h2 {
+            margin-top: 0;
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+    <h1>Mobile RAG API Test Client</h1>
+    <p>Test all API endpoints. Make sure the server is running on <strong>http://localhost:8000</strong></p>
+
+    <!-- Health Check -->
+    <div class="endpoint-section">
+        <h2>GET /health - Health Check</h2>
+        <button id="health-btn">Check Server Health</button>
+        <div class="response-area" id="health-response">Response will appear here...</div>
+    </div>
+
+    <!-- List Documents -->
+    <div class="endpoint-section">
+        <h2>GET /documents - List Documents</h2>
+        <div class="form-group">
+            <label for="list-limit">Limit:</label>
+            <input type="number" id="list-limit" value="10" min="1" max="50">
+        </div>
+        <div class="form-group">
+            <label for="list-offset">Offset:</label>
+            <input type="number" id="list-offset" value="0" min="0">
+        </div>
+        <button id="list-documents-btn">Get Documents</button>
+        <div class="response-area" id="list-documents-response">Response will appear here...</div>
+    </div>
+
+    <!-- Add Document -->
+    <div class="endpoint-section">
+        <h2>POST /documents - Add Document</h2>
+        <div class="form-group">
+            <label for="doc-title">Title:</label>
+            <input type="text" id="doc-title" placeholder="Document title">
+        </div>
+        <div class="form-group">
+            <label for="doc-content">Content:</label>
+            <textarea id="doc-content" rows="5" placeholder="Document content"></textarea>
+        </div>
+        <div class="form-group">
+            <label for="doc-metadata">Metadata (JSON):</label>
+            <input type="text" id="doc-metadata" placeholder='{"key": "value"}'>
+        </div>
+        <button id="add-document-btn">Add Document</button>
+        <div class="response-area" id="add-document-response">Response will appear here...</div>
+    </div>
+
+    <!-- Chat -->
+    <div class="endpoint-section">
+        <h2>POST /chat - Send Chat Message</h2>
+        <div class="form-group">
+            <label for="chat-message">Message:</label>
+            <input type="text" id="chat-message" placeholder="Your question">
+        </div>
+        <div class="form-group">
+            <label for="chat-user-id">User ID:</label>
+            <input type="text" id="chat-user-id" value="default" placeholder="User identifier">
+        </div>
+        <button id="send-chat-btn">Send Message</button>
+        <div class="response-area" id="chat-response">Response will appear here...</div>
+    </div>
+
+    <script>
+        const BASE_URL = 'http://localhost:8000';
+
+        // Health check
+        $('#health-btn').click(function() {
+            $('#health-response').text('Loading...');
+            $.ajax({
+                url: `${BASE_URL}/health`,
+                type: 'GET',
+                success: function(data) {
+                    $('#health-response').text(JSON.stringify(data, null, 2));
+                },
+                error: function(xhr, status, error) {
+                    $('#health-response').text(`Error: ${xhr.responseText}`);
+                }
+            });
+        });
+
+        // List documents
+        $('#list-documents-btn').click(function() {
+            const limit = $('#list-limit').val();
+            const offset = $('#list-offset').val();
+            $('#list-documents-response').text('Loading...');
+
+            $.ajax({
+                url: `${BASE_URL}/documents`,
+                type: 'GET',
+                data: { limit: limit, offset: offset },
+                success: function(data) {
+                    $('#list-documents-response').text(JSON.stringify(data, null, 2));
+                },
+                error: function(xhr, status, error) {
+                    $('#list-documents-response').text(`Error: ${xhr.responseText}`);
+                }
+            });
+        });
+
+        // Add document
+        $('#add-document-btn').click(function() {
+            const title = $('#doc-title').val();
+            const content = $('#doc-content').val();
+            const metadata = $('#doc-metadata').val();
+
+            if (!content.trim()) {
+                $('#add-document-response').text('Error: Content is required');
+                return;
+            }
+
+            $('#add-document-response').text('Loading...');
+
+            let metadataObj = {};
+            try {
+                metadataObj = metadata.trim() ? JSON.parse(metadata) : {};
+            } catch(e) {
+                $('#add-document-response').text('Error: Invalid JSON in metadata');
+                return;
+            }
+
+            const requestData = {
+                title: title,
+                content: content,
+                metadata: metadataObj
+            };
+
+            $.ajax({
+                url: `${BASE_URL}/documents`,
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(requestData),
+                success: function(data) {
+                    $('#add-document-response').text(JSON.stringify(data, null, 2));
+                },
+                error: function(xhr, status, error) {
+                    $('#add-document-response').text(`Error: ${xhr.responseText}`);
+                }
+            });
+        });
+
+        // Send chat message
+        $('#send-chat-btn').click(function() {
+            const message = $('#chat-message').val();
+            const userId = $('#chat-user-id').val();
+
+            if (!message.trim()) {
+                $('#chat-response').text('Error: Message is required');
+                return;
+            }
+
+            $('#chat-response').text('Loading...');
+
+            const requestData = {
+                message: message,
+                user_id: userId
+            };
+
+            $.ajax({
+                url: `${BASE_URL}/chat`,
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(requestData),
+                success: function(data) {
+                    $('#chat-response').text(`${data.response}\n\nSources: ${data.sources.join(', ')}`);
+                },
+                error: function(xhr, status, error) {
+                    $('#chat-response').text(`Error: ${xhr.responseText}`);
+                }
+            });
+        });
+    </script>
+</body>
+</html>

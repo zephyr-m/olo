@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG Мессенджер</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .messenger {
+            width: 400px;
+            height: 600px;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .header {
+            background: #4a90e2;
+            color: white;
+            padding: 20px;
+            text-align: center;
+            font-weight: 600;
+            font-size: 18px;
+        }
+
+        .status {
+            background: #f8f9fa;
+            padding: 8px 20px;
+            font-size: 12px;
+            color: #666;
+            border-bottom: 1px solid #eee;
+        }
+
+        .chat-area {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: #f8f9fa;
+        }
+
+        .message {
+            margin-bottom: 15px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .message.user {
+            text-align: right;
+        }
+
+        .message-bubble {
+            display: inline-block;
+            padding: 12px 16px;
+            border-radius: 18px;
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+
+        .message.user .message-bubble {
+            background: #4a90e2;
+            color: white;
+        }
+
+        .message.bot .message-bubble {
+            background: white;
+            color: #333;
+            border: 1px solid #e1e8ed;
+        }
+
+        .sources {
+            font-size: 11px;
+            color: #666;
+            margin-top: 5px;
+            font-style: italic;
+        }
+
+        .cost-info {
+            font-size: 10px;
+            color: #4a90e2;
+            margin-top: 3px;
+            font-weight: 500;
+        }
+
+        .input-area {
+            padding: 20px;
+            background: white;
+            border-top: 1px solid #eee;
+        }
+
+        .quick-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .quick-btn {
+            padding: 10px;
+            background: #f0f0f0;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+
+        .quick-btn:hover {
+            background: #e0e0e0;
+            transform: translateY(-1px);
+        }
+
+        .message-input {
+            display: flex;
+            gap: 10px;
+        }
+
+        .message-input input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 1px solid #ddd;
+            border-radius: 25px;
+            outline: none;
+            font-size: 14px;
+        }
+
+        .send-btn {
+            width: 45px;
+            height: 45px;
+            background: #4a90e2;
+            border: none;
+            border-radius: 50%;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .send-btn:hover {
+            background: #357abd;
+            transform: scale(1.05);
+        }
+
+        .send-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .loading {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            color: #666;
+            font-size: 12px;
+        }
+
+        .loading-dots {
+            display: flex;
+            gap: 2px;
+        }
+
+        .loading-dot {
+            width: 4px;
+            height: 4px;
+            background: #666;
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+
+        .loading-dot:nth-child(1) { animation-delay: -0.32s; }
+        .loading-dot:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .doc-upload {
+            background: #e8f5e8;
+            border: 2px dashed #4caf50;
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            margin-bottom: 15px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .doc-upload:hover {
+            background: #d4edda;
+        }
+
+        .doc-upload.dragover {
+            background: #c3e6cb;
+            border-color: #28a745;
+        }
+
+        .model-selector {
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .model-selector label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #666;
+        }
+
+        .model-selector select {
+            flex: 1;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 11px;
+            background: white;
+            outline: none;
+        }
+
+        .token-info {
+            font-size: 10px;
+            color: #888;
+            margin-top: 3px;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="messenger">
+        <div class="header">
+            🤖 RAG Ассистент
+        </div>
+        <div class="status" id="status">
+            Подключение к серверу...
+        </div>
+        
+        <div class="chat-area" id="chatArea">
+            <div class="message bot">
+                <div class="message-bubble">
+                    Привет! Я RAG ассистент. Задавайте вопросы или используйте быстрые кнопки ниже.
+                </div>
+            </div>
+        </div>
+
+        <div class="input-area">
+            <div class="doc-upload" id="docUpload">
+                📄 Перетащите файл или нажмите для загрузки документа
+                <input type="file" id="fileInput" style="display: none;" accept=".txt,.md,.pdf">
+            </div>
+
+            <div class="model-selector">
+                <label for="modelSelect">🤖 Модель:</label>
+                <select id="modelSelect">
+                    <option value="gemini-2.5-flash">Gemini 2.5 Flash ($0.30/$2.50)</option>
+                    <option value="gemini-2.0-flash">Gemini 2.0 Flash ($0.10/$0.40)</option>
+                    <option value="gemini-2.0-flash-lite">Gemini 2.0 Flash Lite ($0.075/$0.30)</option>
+                </select>
+            </div>
+
+            <div class="quick-buttons">
+                <button class="quick-btn" onclick="sendQuickMessage('Что у тебя есть в базе знаний?')">
+                    📚 База знаний
+                </button>
+                <button class="quick-btn" onclick="sendQuickMessage('Покажи последние документы')">
+                    📋 Документы
+                </button>
+                <button class="quick-btn" onclick="sendQuickMessage('Расскажи о своих возможностях')">
+                    ⚡ Возможности
+                </button>
+                <button class="quick-btn" onclick="sendQuickMessage('Помоги найти информацию')">
+                    🔍 Поиск
+                </button>
+            </div>
+
+            <div class="message-input">
+                <input type="text" id="messageInput" placeholder="Введите сообщение..." 
+                       onkeypress="handleKeyPress(event)">
+                <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+                    ➤
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000';
+        let isLoading = false;
+
+        // Проверка статуса сервера при загрузке
+        window.onload = function() {
+            checkServerStatus();
+        };
+
+        async function checkServerStatus() {
+            try {
+                const response = await fetch(`${API_BASE}/health`);
+                const data = await response.json();
+                
+                const statusEl = document.getElementById('status');
+                if (data.status === 'healthy') {
+                    statusEl.textContent = '🟢 Сервер подключен';
+                    statusEl.style.color = '#28a745';
+                } else {
+                    statusEl.textContent = '🟡 Сервер работает с ограничениями';
+                    statusEl.style.color = '#ffc107';
+                }
+            } catch (error) {
+                document.getElementById('status').textContent = '🔴 Сервер недоступен';
+                document.getElementById('status').style.color = '#dc3545';
+            }
+        }
+
+        function sendQuickMessage(message) {
+            if (isLoading) return;
+            
+            document.getElementById('messageInput').value = message;
+            sendMessage();
+        }
+
+        function handleKeyPress(event) {
+            if (event.key === 'Enter' && !isLoading) {
+                sendMessage();
+            }
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            
+            if (!message || isLoading) return;
+
+            // Добавляем сообщение пользователя
+            addMessage(message, 'user');
+            input.value = '';
+            
+            // Показываем индикатор загрузки
+            showLoading();
+            
+            try {
+                const response = await fetch(`${API_BASE}/chat`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        message: message,
+                        user_id: 'messenger_user'
+                    })
+                });
+
+                const data = await response.json();
+                
+                hideLoading();
+                
+                if (response.ok) {
+                    addMessage(data.response, 'bot', data.sources);
+                } else {
+                    addMessage(`Ошибка: ${data.detail || 'Неизвестная ошибка'}`, 'bot');
+                }
+            } catch (error) {
+                hideLoading();
+                addMessage('Ошибка подключения к серверу', 'bot');
+            }
+        }
+
+        function addMessage(text, sender, sources = []) {
+            const chatArea = document.getElementById('chatArea');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${sender}`;
+            
+            let sourcesHtml = '';
+            if (sources && sources.length > 0) {
+                sourcesHtml = `<div class="sources">Источники: ${sources.join(', ')}</div>`;
+            }
+            
+            messageDiv.innerHTML = `
+                <div class="message-bubble">
+                    ${text}
+                    ${sourcesHtml}
+                </div>
+            `;
+            
+            chatArea.appendChild(messageDiv);
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+
+        function showLoading() {
+            isLoading = true;
+            const sendBtn = document.getElementById('sendBtn');
+            sendBtn.disabled = true;
+            
+            const chatArea = document.getElementById('chatArea');
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'message bot';
+            loadingDiv.id = 'loadingMessage';
+            loadingDiv.innerHTML = `
+                <div class="message-bubble">
+                    <div class="loading">
+                        Думаю...
+                        <div class="loading-dots">
+                            <div class="loading-dot"></div>
+                            <div class="loading-dot"></div>
+                            <div class="loading-dot"></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            chatArea.appendChild(loadingDiv);
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+
+        function hideLoading() {
+            isLoading = false;
+            const sendBtn = document.getElementById('sendBtn');
+            sendBtn.disabled = false;
+            
+            const loadingMessage = document.getElementById('loadingMessage');
+            if (loadingMessage) {
+                loadingMessage.remove();
+            }
+        }
+
+        // Обработка загрузки файлов
+        const docUpload = document.getElementById('docUpload');
+        const fileInput = document.getElementById('fileInput');
+
+        docUpload.onclick = () => fileInput.click();
+
+        fileInput.onchange = function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                uploadDocument(file);
+            }
+        };
+
+        // Drag & Drop
+        docUpload.ondragover = (e) => {
+            e.preventDefault();
+            docUpload.classList.add('dragover');
+        };
+
+        docUpload.ondragleave = () => {
+            docUpload.classList.remove('dragover');
+        };
+
+        docUpload.ondrop = (e) => {
+            e.preventDefault();
+            docUpload.classList.remove('dragover');
+            
+            const file = e.dataTransfer.files[0];
+            if (file) {
+                uploadDocument(file);
+            }
+        };
+
+        async function uploadDocument(file) {
+            if (isLoading) return;
+
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                const content = e.target.result;
+                
+                addMessage(`📄 Загружаю документ: ${file.name}`, 'user');
+                showLoading();
+
+                try {
+                    const response = await fetch(`${API_BASE}/documents`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            title: file.name,
+                            content: content,
+                            metadata: {
+                                filename: file.name,
+                                size: file.size,
+                                type: file.type
+                            }
+                        })
+                    });
+
+                    const data = await response.json();
+                    hideLoading();
+
+                    if (response.ok) {
+                        addMessage(`✅ Документ "${file.name}" успешно загружен! Теперь можете задавать вопросы по его содержимому.`, 'bot');
+                    } else {
+                        addMessage(`❌ Ошибка загрузки: ${data.detail || 'Неизвестная ошибка'}`, 'bot');
+                    }
+                } catch (error) {
+                    hideLoading();
+                    addMessage('❌ Ошибка подключения при загрузке документа', 'bot');
+                }
+            };
+
+            reader.readAsText(file);
+        }
+    </script>
+</body>
+</html>
