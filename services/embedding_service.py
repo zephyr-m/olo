@@ -7,6 +7,9 @@ from config.settings import settings
 
 logger = logging.getLogger(__name__)
 
+# Import ChromaDB vector store
+from services.vector_store import vector_store
+
 
 class EmbeddingService:
     """Сервис для генерации и работы с эмбеддингами"""
@@ -39,6 +42,39 @@ class EmbeddingService:
         except Exception as e:
             logger.error(f"Ошибка генерации эмбеддинга запроса: {e}")
             return None
+
+    def add_document_to_store(self, document: Dict[str, Any]) -> Optional[str]:
+        """Добавить документ в векторное хранилище"""
+        try:
+            text = document.get('content', '')
+            if not text:
+                logger.warning("Пустой текст документа, пропускаем")
+                return None
+
+            embedding = self.generate_embedding(text)
+            if not embedding:
+                logger.error("Не удалось сгенерировать эмбеддинг для документа")
+                return None
+
+            doc_ids = vector_store.add_documents([document], [embedding])
+            return doc_ids[0] if doc_ids else None
+
+        except Exception as e:
+            logger.error(f"Ошибка добавления документа в хранилище: {e}")
+            return None
+
+    def search_documents_in_store(self, query_embedding: List[float],
+                                limit: int = 5) -> List[Dict[str, Any]]:
+        """Поиск документов в векторном хранилище"""
+        try:
+            if not query_embedding:
+                return []
+
+            results = vector_store.search_similar(query_embedding, limit)
+            return results
+        except Exception as e:
+            logger.error(f"Ошибка поиска в хранилище: {e}")
+            return []
     
     def cosine_similarity(self, vec1: List[float], vec2: List[float]) -> float:
         """Вычисление косинусного сходства между векторами"""

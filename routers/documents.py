@@ -15,6 +15,9 @@ import logging
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/documents", tags=["documents"])
 
+# Import embedding service for ChromaDB storage
+from services.embedding_service import embedding_service
+
 
 def get_database():
     """Dependency для проверки БД"""
@@ -38,12 +41,24 @@ async def add_document(request: DocumentRequest, db=Depends(get_database)):
         
         collection = db.collection('documents')
         result = collection.insert(document_data)
-        
+
         logger.info(f"Документ сохранён: {sanitize_log_input(request.title)} с ID: {result['_key']}")
-        
+
+        # Also add to ChromaDB vector store for context storage
+        chroma_doc = {
+            "content": request.content,
+            "metadata": {
+                "title": request.title,
+                **request.metadata,
+                "arangodb_id": result['_key'],
+                "created_at": now
+            }
+        }
+        embedding_service.add_document_to_store(chroma_doc)
+
         return DocumentResponse(
             status="success",
-            message=f"Документ '{request.title}' добавлен в базу знаний",
+            message=f"Документ '{request.title}' добавлен в базы знаний (ArangoDB + ChromaDB)",
             document_id=result['_key'],
             document_key=result['_id']
         )

@@ -14,40 +14,30 @@ class RAGService:
     """Сервис для RAG операций"""
     
     def search_documents(self, query: str) -> List[Dict[str, Any]]:
-        """Семантический поиск документов по эмбеддингам"""
+        """Семантический поиск документов по эмбеддингам (ChromaDB)"""
         from services.embedding_service import embedding_service
-        
-        db = db_manager.get_database()
-        if not db:
-            return []
-        
+
         # Генерируем эмбеддинг для запроса
         query_embedding = embedding_service.generate_query_embedding(query)
         if not query_embedding:
-            # Fallback на текстовый поиск
+            # Fallback на текстовый поиск в ArangoDB
             return self._text_search(query)
-        
-        # Оптимизированный векторный поиск
-        from database.queries import OptimizedQueries
-        search_query = OptimizedQueries.search_documents_vector(query_embedding)
-        
+
+        # Поиск в векторном хранилище ChromaDB
         try:
-            cursor = db.aql.execute(
-                search_query, 
-                bind_vars={'embedding': query_embedding}
-            )
-            documents = list(cursor)
-            
+            found_docs = embedding_service.search_documents_in_store(query_embedding)
+
             # Форматируем результат
             return [{
-                'id': doc['_key'],
-                'title': doc['title'],
+                'id': 'chroma_' + str(i),  # ChromaDB IDs are not keys like Arango
+                'title': doc.get('metadata', {}).get('title', 'Без заголовка'),
                 'content': doc['content'],
                 'relevance': doc['similarity']
-            } for doc in documents]
-            
-        except ArangoError as e:
-            logger.error(f"Ошибка поиска документов: {sanitize_log_input(str(e))}")
+            } for i, doc in enumerate(found_docs)]
+
+        except Exception as e:
+            logger.error(f"Ошибка поиска документов в ChromaDB: {sanitize_log_input(str(e))}")
+            # Fallback на текстовый поиск
             return self._text_search(query)
     
     def _text_search(self, query: str) -> List[Dict[str, Any]]:
