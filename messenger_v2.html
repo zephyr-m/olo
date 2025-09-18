@@ -102,6 +102,17 @@
             color: #4a90e2;
             margin-top: 3px;
             font-weight: 500;
+            background: #f0f8ff;
+            padding: 4px 8px;
+            border-radius: 8px;
+            border: 1px solid #e1f0ff;
+        }
+        
+        .cost-breakdown {
+            font-size: 9px;
+            color: #666;
+            margin-top: 2px;
+            font-family: monospace;
         }
 
         .input-area {
@@ -266,8 +277,8 @@
                 <button class="quick-btn" onclick="sendQuickMessage('Обнови документ 123')">
                     ✏️ Редактировать
                 </button>
-                <button class="quick-btn" onclick="sendQuickMessage('Удали документ 123')">
-                    🗑️ Удалить
+                <button class="quick-btn" onclick="sendQuickMessage('Найди похожие документы о искусственном интеллекте')">
+                    🧠 Поиск AI
                 </button>
             </div>
 
@@ -379,7 +390,11 @@
             
             let costHtml = '';
             if (cost && sender === 'bot') {
-                costHtml = `<div class="cost-info">💰 $${cost.total_cost} (${cost.model_name})</div>`;
+                let breakdown = '';
+                if (cost.input_cost !== undefined && cost.output_cost !== undefined) {
+                    breakdown = `<div class="cost-breakdown">📥 Вход: $${cost.input_cost.toFixed(6)} | 📤 Выход: $${cost.output_cost.toFixed(6)}</div>`;
+                }
+                costHtml = `<div class="cost-info">💰 $${cost.total_cost.toFixed(6)} (${cost.model_name})${breakdown}</div>`;
             }
             
             messageDiv.innerHTML = `

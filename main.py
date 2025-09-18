@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 
 from config.settings import settings
 from database.connection import db_manager
-from routers import chat, documents, health
+from routers import chat, documents, health, embeddings
 
 # Настройка логирования
 logging.basicConfig(
@@ -51,6 +51,7 @@ app.add_middleware(
 app.include_router(health.router)
 app.include_router(chat.router)
 app.include_router(documents.router)
+app.include_router(embeddings.router)
 
 
 if __name__ == "__main__":

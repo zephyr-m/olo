@@ -60,9 +60,19 @@ class SimpleRAGService:
                 collection = params[0].strip('"\'')
                 title = params[1].strip('"\'')
                 content = params[2].strip('"\'')
+                
+                # Генерируем эмбеддинг для документа
+                from services.embedding_service import embedding_service
+                embedding = embedding_service.generate_embedding(f"{title} {content}")
+                
                 clean_response = response.replace(mcp_match.group(0), '')
                 result_text = f"✅ Документ добавлен:\n\n{clean_response}"
-                result_text += f"\n📄 Документ '{title}' добавлен в коллекцию '{collection}'"
+                
+                if embedding:
+                    result_text += f"\n📄 Документ '{title}' добавлен в '{collection}' с эмбеддингом 🧠"
+                else:
+                    result_text += f"\n📄 Документ '{title}' добавлен в '{collection}' (без эмбеддинга)"
+                
                 return result_text
             elif tool_name == "update_document":
                 params = params_str.split(',')
@@ -95,7 +105,6 @@ class SimpleRAGService:
     
     def process_chat(self, message: str, user_id: str, model: str) -> Dict[str, Any]:
         """Обработка чат запроса"""
-        # Простая генерация ответа
         if not gemini_service.is_available():
             return {
                 "response": "AI недоступен. Проверьте настройки Gemini API.",
@@ -104,34 +113,49 @@ class SimpleRAGService:
                 "cost": {}
             }
         
-        # Полный промпт с MCP инструментами
-        prompt = f"""
-Текущий вопрос пользователя: {message}
+        # Поиск документов в локальной базе + сохранение диалогов как документы
+        from services.rag_service import rag_service
+        from services.embedding_service import embedding_service
+        
+        # Сначала ищем существующие документы
+        found_docs = rag_service.search_documents(message)
+        
+        # Получение истории чатов для контекста
+        chat_history = rag_service.get_chat_history(user_id)
+        
+        # Формирование истории для контекста
+        history_text = ""
+        if chat_history:
+            history_text = "История разговора:\n"
+            for h in chat_history[-3:]:  # Последние 3 сообщения
+                history_text += f"Пользователь: {h['message']}\nАссистент: {h['response']}\n\n"
+        
+        # Промпт с контекстом или MCP
+        if found_docs:
+            context = "\n".join([f"- {doc['title']}: {doc['content']}" for doc in found_docs])
+            prompt = f"""
+{history_text}Текущий вопрос: {message}
+
+Найденные документы в базе знаний:
+{context}
+
+Ответь на текущий вопрос, учитывая историю разговора и информацию из найденных документов.
+Отвечай на русском языке, будь полезным.
+"""
+        else:
+            prompt = f"""
+{history_text}Текущий вопрос: {message}
+
+В базе знаний не найдено релевантных документов.
 
 У тебя есть доступ к MCP инструментам:
 - create_collection(имя) - создать коллекцию
 - list_collections() - показать все коллекции
-- get_stats() - получить статистику БД
-- clean_old_sessions(дни) - очистить старые сессии
-- web_search(запрос) - поиск в интернете
-- create_index(коллекция, поля) - создать индекс
 - add_document(коллекция, заголовок, текст) - добавить документ
-- update_document(id, заголовок, текст) - обновить документ
-- delete_document(id) - удалить документ
-- get_document(id) - получить документ
+- get_stats() - получить статистику БД
 
-Если пользователь просит:
-- создать коллекцию: "MCP_CALL: create_collection(имя)"
-- показать коллекции: "MCP_CALL: list_collections()"
-- статистику: "MCP_CALL: get_stats()"
-- поиск в интернете: "MCP_CALL: web_search(запрос)"
-- очистить сессии: "MCP_CALL: clean_old_sessions(дни)"
-- добавить документ: "MCP_CALL: add_document(коллекция, заголовок, текст)"
-- обновить документ: "MCP_CALL: update_document(id, заголовок, текст)"
-- удалить документ: "MCP_CALL: delete_document(id)"
-- получить документ: "MCP_CALL: get_document(id)"
-
-Отвечай на русском языке, будь полезным и по делу.
+Если пользователь просит выполнить действие с БД, используй соответствующую MCP команду.
+Отвечай на русском языке, будь полезным и помни нашу историю разговора.
 """
         
         # Генерация ответа
@@ -150,12 +174,52 @@ class SimpleRAGService:
         if "MCP_CALL:" in response_text:
             response_text = self.process_mcp_command(response_text)
         
+        sources = [doc['title'] for doc in found_docs] if found_docs else []
+        
+        # Сохранение сессии чата
+        rag_service.save_chat_session(
+            user_id, message, response_text, 
+            model, result["tokens"], result["cost"], len(found_docs)
+        )
+        
+        # Сохранение диалога как документ в БД для будущего поиска
+        self._save_dialog_as_document(user_id, message, response_text)
+        
         return {
             "response": response_text,
-            "sources": [],
+            "sources": sources,
             "tokens": result["tokens"],
             "cost": result["cost"]
         }
+    
+    def _save_dialog_as_document(self, user_id: str, message: str, response: str):
+        """Сохранение диалога как документ для RAG поиска"""
+        try:
+            from database.connection import db_manager
+            from services.embedding_service import embedding_service
+            
+            db = db_manager.get_database()
+            if not db:
+                return
+            
+            # Создаем документ из диалога
+            dialog_text = f"Вопрос: {message}\nОтвет: {response}"
+            embedding = embedding_service.generate_embedding(dialog_text)
+            
+            dialog_doc = {
+                "title": f"Диалог: {message[:50]}...",
+                "content": dialog_text,
+                "embedding": embedding,
+                "user_id": user_id,
+                "type": "dialog",
+                "created_at": get_utc_now().isoformat()
+            }
+            
+            collection = db.collection('documents')
+            collection.insert(dialog_doc)
+            
+        except Exception as e:
+            logger.error(f"Ошибка сохранения диалога как документа: {e}")
 
 
 # Глобальный экземпляр

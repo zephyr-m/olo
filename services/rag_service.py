@@ -14,7 +14,54 @@ class RAGService:
     """Сервис для RAG операций"""
     
     def search_documents(self, query: str) -> List[Dict[str, Any]]:
-        """Поиск документов по запросу"""
+        """Семантический поиск документов по эмбеддингам"""
+        from services.embedding_service import embedding_service
+        
+        db = db_manager.get_database()
+        if not db:
+            return []
+        
+        # Генерируем эмбеддинг для запроса
+        query_embedding = embedding_service.generate_query_embedding(query)
+        if not query_embedding:
+            # Fallback на текстовый поиск
+            return self._text_search(query)
+        
+        # Получаем все документы с эмбеддингами
+        search_query = """
+        FOR doc IN documents
+            FILTER doc.embedding != null
+            RETURN {
+                id: doc._key,
+                title: doc.title,
+                content: SUBSTRING(doc.content, 0, 200),
+                embedding: doc.embedding
+            }
+        """
+        
+        try:
+            cursor = db.aql.execute(search_query)
+            documents = list(cursor)
+            
+            # Находим похожие документы
+            similar_docs = embedding_service.find_similar_documents(
+                query_embedding, documents, settings.document_search_limit
+            )
+            
+            # Форматируем результат
+            return [{
+                'id': doc['id'],
+                'title': doc['title'],
+                'content': doc['content'],
+                'relevance': doc['similarity']
+            } for doc in similar_docs if doc['similarity'] > 0.3]  # Порог сходства
+            
+        except ArangoError as e:
+            logger.error(f"Ошибка поиска документов: {sanitize_log_input(str(e))}")
+            return self._text_search(query)
+    
+    def _text_search(self, query: str) -> List[Dict[str, Any]]:
+        """Fallback текстовый поиск"""
         db = db_manager.get_database()
         if not db:
             return []
@@ -28,7 +75,7 @@ class RAGService:
                 id: doc._key,
                 title: doc.title,
                 content: SUBSTRING(doc.content, 0, 200),
-                relevance: 1
+                relevance: 0.5
             }
         """
         
@@ -42,7 +89,7 @@ class RAGService:
             )
             return list(cursor)
         except ArangoError as e:
-            logger.error(f"Ошибка поиска документов: {sanitize_log_input(str(e))}")
+            logger.error(f"Ошибка текстового поиска: {sanitize_log_input(str(e))}")
             return []
     
     def get_chat_history(self, user_id: str) -> List[Dict[str, Any]]:

@@ -1,0 +1,1 @@
+"""Тесты для Mobile RAG Server"""
