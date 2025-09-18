@@ -179,16 +179,51 @@ class RAGService:
         
         # Сохранение сессии
         self.save_chat_session(
-            user_id, message, result["response"], 
+            user_id, message, response_text, 
             model, result["tokens"], result["cost"], len(found_docs)
         )
         
+        # Обработка MCP команд
+        response_text = result["response"]
+        if "MCP_CALL:" in response_text:
+            response_text = self.process_mcp_command(response_text)
+        
         return {
-            "response": result["response"],
+            "response": response_text,
             "sources": sources,
             "tokens": result["tokens"],
             "cost": result["cost"]
         }
+    
+    def process_mcp_command(self, response: str) -> str:
+        """Обработка MCP команды в ответе"""
+        from services.mcp_service import mcp_service
+        import asyncio
+        
+        mcp_data = mcp_service.parse_mcp_command(response)
+        if not mcp_data:
+            return response
+        
+        try:
+            mcp_result = asyncio.run(
+                mcp_service.execute_tool(mcp_data["tool_name"], **mcp_data["params"])
+            )
+        except Exception:
+            return response
+        
+        if mcp_result.get("success"):
+            clean_response = response.replace(mcp_data["match"].group(0), '')
+            result_text = f"✅ Команда выполнена успешно!\n\n{clean_response}"
+            
+            if mcp_data["tool_name"] == "create_collection":
+                if mcp_result.get("normalized"):
+                    result_text += f"\nКоллекция создана с именем '{mcp_result['collection_name']}' (нормализовано из '{mcp_result['original_name']}')"
+                else:
+                    result_text += f"\nКоллекция '{mcp_result['collection_name']}' создана"
+            
+            return result_text
+        else:
+            return f"❌ Ошибка: {mcp_result.get('error', 'Неизвестная ошибка')}\n\n{response}"
 
 
 # Глобальный экземпляр
