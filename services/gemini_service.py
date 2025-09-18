@@ -2,8 +2,8 @@
 import logging
 from typing import Optional, Dict, Any
 import google.generativeai as genai
-from config.settings import settings, MODEL_PRICING
-from utils.helpers import calculate_cost, sanitize_log_input
+from config.settings import settings
+from utils.validators import sanitize_log_input
 
 logger = logging.getLogger(__name__)
 
@@ -39,9 +39,7 @@ class GeminiService:
         if not self._initialized:
             return None
             
-        if model_name not in MODEL_PRICING:
-            logger.error(f"Неподдерживаемая модель: {sanitize_log_input(model_name)}")
-            return None
+        # Проверка модели убрана - позволяем любые модели
         
         try:
             return genai.GenerativeModel(model_name)
@@ -82,7 +80,10 @@ class GeminiService:
                 "model": model_name
             }
             
-            cost_info = calculate_cost(input_tokens, output_tokens, model_name)
+            # Подсчет стоимости через унифицированный сервис
+            from services.unified_chat_service import UnifiedChatService
+            chat_service = UnifiedChatService()
+            cost_info = chat_service._calculate_cost(input_tokens, output_tokens, model_name)
             
             logger.info(f"Gemini {model_name} ответ | Токены: {input_tokens}→{output_tokens} | Стоимость: ${cost_info['total_cost']}")
             

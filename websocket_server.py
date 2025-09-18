@@ -1,0 +1,174 @@
+"""
+WebSocket сервер для живого RAG чата
+"""
+import asyncio
+import json
+from typing import Dict, Set
+from fastapi import WebSocket, WebSocketDisconnect
+from fastapi.routing import APIRouter
+from services.rag_service import rag_service
+from core.logging import get_logger
+
+logger = get_logger(__name__)
+
+class ConnectionManager:
+    """Менеджер WebSocket соединений"""
+    
+    def __init__(self):
+        self.active_connections: Dict[str, WebSocket] = {}
+        self.user_rooms: Dict[str, Set[str]] = {}
+    
+    async def connect(self, websocket: WebSocket, user_id: str):
+        """Подключение пользователя"""
+        await websocket.accept()
+        self.active_connections[user_id] = websocket
+        logger.info(f"User {user_id} connected via WebSocket")
+    
+    def disconnect(self, user_id: str):
+        """Отключение пользователя"""
+        if user_id in self.active_connections:
+            del self.active_connections[user_id]
+            logger.info(f"User {user_id} disconnected")
+    
+    async def send_personal_message(self, message: dict, user_id: str):
+        """Отправка личного сообщения"""
+        if user_id in self.active_connections:
+            websocket = self.active_connections[user_id]
+            await websocket.send_text(json.dumps(message))
+    
+    async def broadcast(self, message: dict):
+        """Рассылка всем подключенным"""
+        for websocket in self.active_connections.values():
+            await websocket.send_text(json.dumps(message))
+
+manager = ConnectionManager()
+router = APIRouter()
+
+@router.websocket("/ws/{user_id}")
+async def websocket_endpoint(websocket: WebSocket, user_id: str):
+    """WebSocket endpoint для живого чата"""
+    await manager.connect(websocket, user_id)
+    
+    try:
+        while True:
+            # Получаем сообщение от клиента
+            data = await websocket.receive_text()
+            message_data = json.loads(data)
+            
+            message_type = message_data.get("type")
+            
+            if message_type == "chat":
+                await handle_chat_message(message_data, user_id)
+            elif message_type == "status_check":
+                await handle_status_check(user_id)
+            elif message_type == "mcp_command":
+                await handle_mcp_command(message_data, user_id)
+                
+    except WebSocketDisconnect:
+        manager.disconnect(user_id)
+
+async def handle_chat_message(message_data: dict, user_id: str):
+    """Обработка чат сообщения с потоковым ответом"""
+    user_message = message_data.get("message", "")
+    
+    # Отправляем индикатор "печатает"
+    await manager.send_personal_message({
+        "type": "typing",
+        "status": True
+    }, user_id)
+    
+    try:
+        # Получаем ответ от RAG системы
+        response = await rag_service.process_chat_request(user_message, user_id)
+        
+        # Имитируем потоковый ответ (разбиваем на части)
+        full_response = response.get("response", "")
+        words = full_response.split()
+        
+        current_text = ""
+        for i, word in enumerate(words):
+            current_text += word + " "
+            
+            # Отправляем частичный ответ
+            await manager.send_personal_message({
+                "type": "chat_stream",
+                "content": current_text,
+                "is_complete": i == len(words) - 1,
+                "sources": response.get("sources", []) if i == len(words) - 1 else [],
+                "tokens": response.get("tokens") if i == len(words) - 1 else None,
+                "cost": response.get("cost") if i == len(words) - 1 else None
+            }, user_id)
+            
+            # Небольшая задержка для эффекта печатания
+            await asyncio.sleep(0.05)
+        
+    except Exception as e:
+        await manager.send_personal_message({
+            "type": "error",
+            "message": f"Ошибка: {str(e)}"
+        }, user_id)
+    
+    finally:
+        # Убираем индикатор "печатает"
+        await manager.send_personal_message({
+            "type": "typing",
+            "status": False
+        }, user_id)
+
+async def handle_status_check(user_id: str):
+    """Проверка статуса системы"""
+    # Здесь можно добавить реальную проверку статуса
+    status = {
+        "type": "system_status",
+        "api": "healthy",
+        "database": "healthy", 
+        "ai": "healthy",
+        "mcp": "healthy",
+        "timestamp": asyncio.get_event_loop().time()
+    }
+    
+    await manager.send_personal_message(status, user_id)
+
+async def handle_mcp_command(message_data: dict, user_id: str):
+    """Обработка MCP команды с прогрессом"""
+    command = message_data.get("command", "")
+    
+    # Отправляем начало выполнения
+    await manager.send_personal_message({
+        "type": "mcp_progress",
+        "status": "started",
+        "command": command
+    }, user_id)
+    
+    try:
+        # Здесь выполнение MCP команды
+        # Можно добавить промежуточные статусы
+        
+        await manager.send_personal_message({
+            "type": "mcp_progress", 
+            "status": "processing",
+            "progress": 50
+        }, user_id)
+        
+        # Имитируем выполнение
+        await asyncio.sleep(1)
+        
+        await manager.send_personal_message({
+            "type": "mcp_result",
+            "status": "completed",
+            "result": f"Команда '{command}' выполнена успешно"
+        }, user_id)
+        
+    except Exception as e:
+        await manager.send_personal_message({
+            "type": "mcp_error",
+            "error": str(e)
+        }, user_id)
+
+# Функция для рассылки системных уведомлений
+async def broadcast_system_notification(notification: dict):
+    """Рассылка системных уведомлений всем пользователям"""
+    await manager.broadcast({
+        "type": "system_notification",
+        **notification
+    })

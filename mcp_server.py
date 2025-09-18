@@ -7,12 +7,13 @@ Model Context Protocol - позволяет AI управлять базой д�
 import asyncio
 import json
 from typing import Dict, List, Any
-from datetime import datetime
+from datetime import datetime, timezone
 from arango import ArangoClient
 from arango.exceptions import ArangoError
 import os
 from dotenv import load_dotenv
 import logging
+from utils.security import security
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
@@ -21,6 +22,7 @@ logger = logging.getLogger(__name__)
 class MCPServer:
     def __init__(self):
         self.db = self.init_arango()
+        self.authorized_users = set()  # Серверное хранение авторизованных пользователей
         self.tools = {
             "create_collection": self.create_collection,
             "create_index": self.create_index,
@@ -170,7 +172,7 @@ class MCPServer:
             
             # Общая статистика
             stats["database_info"] = self.db.properties()
-            stats["timestamp"] = datetime.now().isoformat()
+            stats["timestamp"] = security.get_safe_timestamp().isoformat()
             
             return {"success": True, "stats": stats}
         except Exception as e:
@@ -222,20 +224,37 @@ class MCPServer:
         except Exception as e:
             return {"error": f"Ошибка создания резервной копии: {str(e)}"}
     
-    async def execute_tool(self, tool_name: str, **kwargs) -> Dict:
-        """Выполнение MCP инструмента"""
+    def authorize_user(self, user_id: str, session_token: str) -> bool:
+        """Авторизация пользователя на сервере"""
+        # Проверяем сессию на сервере
+        hashed_session = security.hash_session_id(session_token)
+        user_key = f"{user_id}:{hashed_session}"
+        
+        # Для демо - простая проверка
+        if user_id == "demo_user" and len(session_token) >= 10:
+            self.authorized_users.add(user_key)
+            return True
+        return False
+    
+    async def execute_tool(self, tool_name: str, user_id: str = None, session_token: str = None, **kwargs) -> Dict:
+        """Выполнение MCP инструмента с авторизацией"""
+        # Проверка авторизации
+        if user_id and session_token:
+            if not self.authorize_user(user_id, session_token):
+                return {"error": "Недостаточно прав для выполнения операции"}
+        
         if tool_name not in self.tools:
             return {"error": f"Неизвестный инструмент: {tool_name}"}
         
         try:
             result = await self.tools[tool_name](**kwargs)
             
-            # Логируем выполнение
+            # Логируем выполнение (санитизируем параметры)
             log_data = {
-                "tool": tool_name,
-                "params": kwargs,
-                "result": result,
-                "timestamp": datetime.now().isoformat()
+                "tool": security.sanitize_html(tool_name),
+                "params": security.sanitize_dict(kwargs),
+                "result": security.sanitize_dict(result) if isinstance(result, dict) else result,
+                "timestamp": security.get_safe_timestamp().isoformat()
             }
             
             if self.db:

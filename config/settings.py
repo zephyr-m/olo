@@ -1,47 +1,60 @@
-"""Конфигурация приложения"""
+"""
+Централизованная конфигурация для Mobile RAG Server
+"""
 import os
-from typing import Dict, Any
+from typing import Optional, ClassVar
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from datetime import timezone
 
 
-class Settings:
+class Settings(BaseSettings):
     """Настройки приложения"""
-    def __init__(self):
-        # Загружаем .env файл
-        from dotenv import load_dotenv
-        load_dotenv()
-        
-        # Database
-        self.arangodb_url = os.getenv('ARANGODB_URL', 'http://localhost:8529')
-        self.arangodb_database = os.getenv('ARANGODB_DATABASE', 'mobile_rag')
-        self.arangodb_username = os.getenv('ARANGODB_USERNAME', 'root')
-        self.arangodb_password = os.getenv('ARANGODB_PASSWORD', 'rootpassword123')
-        
-        # Gemini
-        self.gemini_api_key = os.getenv('GEMINI_API_KEY', '')
-        
-        # Server
-        self.host = os.getenv('HOST', '0.0.0.0')
-        self.port = int(os.getenv('PORT', 8000))
-        
-        # Chat
-        self.chat_history_limit = int(os.getenv('CHAT_HISTORY_LIMIT', 15))
-        self.document_search_limit = int(os.getenv('DOCUMENT_SEARCH_LIMIT', 3))
-        self.cleanup_days = int(os.getenv('CLEANUP_DAYS', 7))
-        
-        # Отладочная информация
-        print(f"🔑 Gemini API Key: {'✅ Настроен' if self.gemini_api_key and self.gemini_api_key != 'your_gemini_api_key_here' else '❌ Не настроен'}")
-        print(f"🗄️ ArangoDB: {self.arangodb_url}")
-        print(f"🌐 Сервер: {self.host}:{self.port}")
+    
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore"
+    )
+    
+    # Сервер
+    host: str = Field(default="0.0.0.0")
+    port: int = Field(default=8003)
+    debug: bool = Field(default=False)
+    
+    # База данных ArangoDB
+    arango_url: str = Field(default="http://localhost:8529")
+    arango_username: str = Field(default="mobile_rag_user")
+    arango_password: str = Field(default="mobile_rag_password")
+    arango_database: str = Field(default="mobile_rag")
+    
+    # Gemini AI
+    gemini_api_key: Optional[str] = Field(default=None)
+    gemini_model: str = Field(default="gemini-1.5-flash")
+    gemini_embedding_model: str = Field(default="text-embedding-004")
+    
+    # RAG настройки
+    similarity_threshold: float = Field(default=0.3)
+    max_results: int = Field(default=5)
+    embedding_dimensions: int = Field(default=768)
+    
+    # Пагинация
+    default_page_size: int = Field(default=20)
+    max_page_size: int = Field(default=100)
+    
+    # Таймауты
+    http_timeout: int = Field(default=30)
+    db_timeout: int = Field(default=10)
+    
+    # Логирование
+    log_level: str = Field(default="INFO")
+    log_format: str = Field(
+        default="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+    )
+    
+    # Timezone (не поле модели)
+    timezone: ClassVar = timezone.utc
 
 
-# Константы
-MODEL_PRICING: Dict[str, Dict[str, Any]] = {
-    "gemini-2.5-flash": {"input": 0.30, "output": 2.50, "name": "Gemini 2.5 Flash"},
-    "gemini-2.5-pro": {"input": 1.25, "output": 10.00, "name": "Gemini 2.5 Pro"},
-    "gemini-2.0-flash": {"input": 0.10, "output": 0.40, "name": "Gemini 2.0 Flash"},
-    "gemini-2.0-flash-lite": {"input": 0.075, "output": 0.30, "name": "Gemini 2.0 Flash Lite"}
-}
-
-COLLECTION_NAME_MAX_LENGTH = 64
-
+# Глобальный экземпляр настроек
 settings = Settings()

@@ -3,12 +3,14 @@ class RAGMessenger {
     constructor() {
         this.API_BASE = CONFIG.API_BASE;
         this.isLoading = false;
+        this.csrfToken = null;
         this.init();
     }
 
     init() {
         this.bindEvents();
         this.checkServerStatus();
+        this.initCSRF();
     }
 
     bindEvents() {
@@ -75,13 +77,20 @@ class RAGMessenger {
         this.showLoading();
         
         try {
+            const headers = {
+                'Content-Type': 'application/json',
+            };
+            
+            // Добавляем CSRF токен если доступен
+            if (this.csrfToken) {
+                headers['X-CSRF-Token'] = this.csrfToken;
+            }
+            
             const response = await fetch(`${this.API_BASE}/chat`, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
+                headers: headers,
                 body: JSON.stringify({
-                    message: message,
+                    message: this.sanitizeInput(message),
                     user_id: CONFIG.DEFAULT_USER_ID,
                     model: selectedModel
                 })
@@ -174,6 +183,25 @@ class RAGMessenger {
         if (loadingMessage) {
             loadingMessage.remove();
         }
+    }
+    
+    async initCSRF() {
+        try {
+            const response = await fetch(`${this.API_BASE}/csrf-token`);
+            if (response.ok) {
+                const data = await response.json();
+                this.csrfToken = data.token;
+            }
+        } catch (error) {
+            console.warn('Не удалось получить CSRF токен:', error);
+        }
+    }
+    
+    sanitizeInput(input) {
+        // Простая санитизация HTML
+        const div = document.createElement('div');
+        div.textContent = input;
+        return div.innerHTML;
     }
 }
 

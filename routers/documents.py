@@ -1,9 +1,15 @@
-"""Роутеры для документов"""
-from fastapi import APIRouter, HTTPException, Depends
+"""Роутеры для документов (оптимизированные)"""
+from fastapi import APIRouter, HTTPException, Depends, Query
 from arango.exceptions import ArangoError
 from models.schemas import DocumentRequest, DocumentResponse
 from database.connection import db_manager
-from utils.helpers import get_utc_now, sanitize_log_input
+from database.queries import OptimizedQueries
+from utils.datetime_utils import get_utc_now, format_datetime
+from utils.validators import validate_page_params, sanitize_log_input
+from utils.cache import cache, cached, cache_key_for_documents
+from utils.exceptions import DatabaseException, ValidationException
+from utils.error_handler import ErrorHandler
+from config.settings import settings
 import logging
 
 logger = logging.getLogger(__name__)
@@ -21,12 +27,13 @@ def get_database():
 async def add_document(request: DocumentRequest, db=Depends(get_database)):
     """Добавление документов в базу знаний"""
     try:
+        now = format_datetime(get_utc_now())
         document_data = {
             "title": request.title,
             "content": request.content,
             "metadata": request.metadata,
-            "created_at": get_utc_now().isoformat(),
-            "updated_at": get_utc_now().isoformat()
+            "created_at": now,
+            "updated_at": now
         }
         
         collection = db.collection('documents')
@@ -50,38 +57,47 @@ async def add_document(request: DocumentRequest, db=Depends(get_database)):
 
 
 @router.get("/")
-async def get_documents(limit: int = 10, offset: int = 0, db=Depends(get_database)):
-    """Получение списка документов с пагинацией"""
+async def get_documents(
+    page: int = Query(1, ge=1),
+    size: int = Query(20, ge=1, le=100),
+    collection: str = Query(None),
+    db=Depends(get_database)
+):
+    """Оптимизированное получение документов с кэшированием"""
     try:
-        query = """
-        FOR doc IN documents
-            LIMIT @offset, @limit
-            RETURN {
-                id: doc._key,
-                title: doc.title,
-                content: SUBSTRING(doc.content, 0, 150),
-                created_at: doc.created_at,
-                metadata: doc.metadata
-            }
-        """
+        # Валидация параметров
+        page, size = validate_page_params(page, size, settings.max_page_size)
         
-        cursor = db.aql.execute(query, bind_vars={'limit': limit, 'offset': offset})
-        documents = list(cursor)
+        # Проверка кэша
+        cache_key = cache_key_for_documents(page, size, collection)
+        cached_result = cache.get(cache_key)
+        if cached_result:
+            return cached_result
         
-        count_query = "RETURN LENGTH(documents)"
-        total_cursor = db.aql.execute(count_query)
-        total_count = list(total_cursor)[0]
+        # Оптимизированный запрос (документы + подсчет в одном запросе)
+        query = OptimizedQueries.get_documents_with_count(page, size, collection)
+        bind_vars = {}
+        if collection:
+            bind_vars['collection'] = collection
         
-        return {
-            "documents": documents,
-            "total": total_count,
-            "limit": limit,
-            "offset": offset
+        cursor = db.aql.execute(query, bind_vars=bind_vars)
+        result = list(cursor)[0]
+        
+        response = {
+            "documents": result['documents'],
+            "total": result['total'],
+            "page": result['page'],
+            "size": result['size'],
+            "pages": (result['total'] + size - 1) // size
         }
         
-    except ArangoError as e:
-        logger.error(f"ArangoDB ошибка при получении документов: {sanitize_log_input(str(e))}")
-        raise HTTPException(status_code=500, detail=f"ArangoDB ошибка: {str(e)}")
+        # Кэширование на 2 минуты
+        cache.set(cache_key, response, ttl=120)
+        
+        return response
+        
+    except (ValidationException, DatabaseException) as e:
+        return ErrorHandler.handle_exception(e)
     except Exception as e:
         logger.error(f"Ошибка при получении документов: {sanitize_log_input(str(e))}")
-        raise HTTPException(status_code=500, detail="Ошибка при получении документов")
+        return ErrorHandler.handle_exception(e)

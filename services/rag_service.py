@@ -27,34 +27,24 @@ class RAGService:
             # Fallback на текстовый поиск
             return self._text_search(query)
         
-        # Получаем все документы с эмбеддингами
-        search_query = """
-        FOR doc IN documents
-            FILTER doc.embedding != null
-            RETURN {
-                id: doc._key,
-                title: doc.title,
-                content: SUBSTRING(doc.content, 0, 200),
-                embedding: doc.embedding
-            }
-        """
+        # Оптимизированный векторный поиск
+        from database.queries import OptimizedQueries
+        search_query = OptimizedQueries.search_documents_vector(query_embedding)
         
         try:
-            cursor = db.aql.execute(search_query)
-            documents = list(cursor)
-            
-            # Находим похожие документы
-            similar_docs = embedding_service.find_similar_documents(
-                query_embedding, documents, settings.document_search_limit
+            cursor = db.aql.execute(
+                search_query, 
+                bind_vars={'embedding': query_embedding}
             )
+            documents = list(cursor)
             
             # Форматируем результат
             return [{
-                'id': doc['id'],
+                'id': doc['_key'],
                 'title': doc['title'],
                 'content': doc['content'],
                 'relevance': doc['similarity']
-            } for doc in similar_docs if doc['similarity'] > 0.3]  # Порог сходства
+            } for doc in documents]
             
         except ArangoError as e:
             logger.error(f"Ошибка поиска документов: {sanitize_log_input(str(e))}")
@@ -66,26 +56,14 @@ class RAGService:
         if not db:
             return []
         
-        search_query = """
-        FOR doc IN documents
-            FILTER CONTAINS(LOWER(doc.content), LOWER(@search_text)) OR 
-                   CONTAINS(LOWER(doc.title), LOWER(@search_text))
-            LIMIT @limit
-            RETURN {
-                id: doc._key,
-                title: doc.title,
-                content: SUBSTRING(doc.content, 0, 200),
-                relevance: 0.5
-            }
-        """
+        # Оптимизированный полнотекстовый поиск
+        from database.queries import OptimizedQueries
+        search_query = OptimizedQueries.search_documents_fulltext(query)
         
         try:
             cursor = db.aql.execute(
                 search_query, 
-                bind_vars={
-                    'search_text': query,
-                    'limit': settings.document_search_limit
-                }
+                bind_vars={'search_text': query}
             )
             return list(cursor)
         except ArangoError as e:

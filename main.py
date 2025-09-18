@@ -7,7 +7,11 @@ from contextlib import asynccontextmanager
 
 from config.settings import settings
 from database.connection import db_manager
-from routers import chat, documents, health, embeddings
+from core.bootstrap import bootstrap_services
+from core.logging import setup_logging
+from core.middleware import TracingMiddleware, MetricsMiddleware
+from routers import chat, documents, health, embeddings, monitoring, security
+from websocket_server import router as websocket_router
 
 # Настройка логирования
 logging.basicConfig(
@@ -21,8 +25,12 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     """Управление жизненным циклом приложения"""
     # Startup
+    setup_logging()
     logger.info("Запуск приложения...")
     db_manager.connect()
+    bootstrap_services()
+    logger.info("DI контейнер инициализирован")
+    logger.info("Структурированное логирование настроено")
     
     yield
     
@@ -38,7 +46,9 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# CORS
+# Middleware
+app.add_middleware(TracingMiddleware)
+app.add_middleware(MetricsMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],  # В продакшене указать конкретные домены
@@ -49,9 +59,12 @@ app.add_middleware(
 
 # Подключение роутеров
 app.include_router(health.router)
+app.include_router(security.router)
 app.include_router(chat.router)
 app.include_router(documents.router)
 app.include_router(embeddings.router)
+app.include_router(monitoring.router)
+app.include_router(websocket_router)
 
 
 if __name__ == "__main__":

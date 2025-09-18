@@ -2,7 +2,7 @@
 import re
 from datetime import datetime, timezone
 from typing import Dict, Any
-from config.settings import MODEL_PRICING, COLLECTION_NAME_MAX_LENGTH
+from config.settings import settings
 
 
 def normalize_collection_name(name: str) -> str:
@@ -20,23 +20,17 @@ def normalize_collection_name(name: str) -> str:
     if not name or name[0].isdigit():
         name = 'collection_' + name
     
-    return name[:COLLECTION_NAME_MAX_LENGTH]
+    return name[:64]  # ArangoDB limit
 
 
 def calculate_cost(input_tokens: int, output_tokens: int, model_name: str) -> Dict[str, Any]:
-    """Подсчет стоимости запроса"""
-    if model_name not in MODEL_PRICING:
-        return {"input_cost": 0.0, "output_cost": 0.0, "total_cost": 0.0}
-    
-    pricing = MODEL_PRICING[model_name]
-    input_cost = (input_tokens / 1_000_000) * pricing["input"]
-    output_cost = (output_tokens / 1_000_000) * pricing["output"]
-    
+    """Подсчет стоимости запроса (DEPRECATED - use UnifiedChatService)"""
+    # Простая заглушка для обратной совместимости
     return {
-        "input_cost": round(input_cost, 6),
-        "output_cost": round(output_cost, 6),
-        "total_cost": round(input_cost + output_cost, 6),
-        "model_name": pricing["name"]
+        "input_cost": 0.0,
+        "output_cost": 0.0,
+        "total_cost": 0.0,
+        "model_name": model_name
     }
 
 

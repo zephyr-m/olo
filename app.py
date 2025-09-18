@@ -18,7 +18,7 @@ if __name__ == "__main__":
     
     print("🚀 Запуск Mobile RAG Server v0.1.0")
     print(f"📍 Сервер: http://{settings.host}:{settings.port}")
-    print("📚 Swagger UI: http://localhost:8000/docs")
+    print(f"📚 Swagger UI: http://localhost:{settings.port}/docs")
     print("🔧 Рефакторированная архитектура с исправлениями безопасности")
     
     uvicorn.run(
