@@ -35,9 +35,7 @@
 
 ### 💬 Клиентские интерфейсы
 - **Панель управления** - `index.html` (главная страница)
-- **Мессенджер v2** - `messenger_v2.html` (оригинальный)
 - **Мессенджер v3** - `messenger_v3.html` (рефакторированный)
-- **Ionic App** - `ionic-messenger.html` + `ionic-app/` (мобильный)
 
 ### 🧪 Тестирование
 - **Unit тесты** - сервисы, утилиты, БД
@@ -73,9 +71,7 @@ make setup && make up
 - **📊 Панель управления:** `index.html` - главная страница со всеми ссылками
 - **🔧 API Health:** http://localhost:8003/health
 - **📚 Swagger UI:** http://localhost:8003/docs
-- **💬 Мессенджер v2:** `messenger_v2.html`
-- **💬 Мессенджер v3:** `messenger_v3.html` 
-- **📱 Ionic App:** `ionic-messenger.html`
+- **💬 Мессенджер v3:** `messenger_v3.html`
 
 ## 🎯 Версии
 - **v0.1.0** - Полноценный RAG с векторными эмбеддингами и автосохранением
