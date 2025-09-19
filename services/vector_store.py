@@ -1,6 +1,7 @@
 """Vector storage service using ChromaDB"""
 import chromadb
 import logging
+import os
 from typing import List, Dict, Any, Optional
 import uuid
 from config.settings import settings
@@ -14,13 +15,25 @@ class ChromaVectorStore:
     def __init__(self, collection_name: str = "documents"):
         """Initialize ChromaDB client and collection"""
         try:
-            self.client = chromadb.PersistentClient(path="./chroma_db")
+            # Используем абсолютный путь для надёжности
+            import os
+            db_path = os.path.abspath("./chroma_db")
+            
+            self.client = chromadb.PersistentClient(path=db_path)
             self.collection_name = collection_name
-            self.collection = self.client.get_or_create_collection(
-                name=self.collection_name,
-                metadata={"description": "RAG document embeddings"}
-            )
-            logger.info(f"ChromaDB vector store initialized with collection: {collection_name}")
+            
+            # Проверяем, существует ли коллекция
+            try:
+                self.collection = self.client.get_collection(name=self.collection_name)
+                logger.info(f"Найдена существующая коллекция: {collection_name} с {self.collection.count()} документами")
+            except Exception:
+                # Создаём новую только если не существует
+                self.collection = self.client.create_collection(
+                    name=self.collection_name,
+                    metadata={"description": "RAG document embeddings"}
+                )
+                logger.info(f"Создана новая коллекция: {collection_name}")
+                
         except Exception as e:
             logger.error(f"Failed to initialize ChromaDB: {e}")
             raise
@@ -93,6 +106,27 @@ class ChromaVectorStore:
         except Exception as e:
             logger.error(f"Error getting document count from ChromaDB: {e}")
             return 0
+
+    def get_stats(self) -> Dict[str, Any]:
+        """Получить статистику векторной базы"""
+        try:
+            doc_count = self.collection.count()
+            collections = self.list_collections()
+            
+            return {
+                "collection_name": self.collection_name,
+                "document_count": doc_count,
+                "total_collections": len(collections),
+                "collections": collections,
+                "database_path": os.path.abspath("./chroma_db")
+            }
+        except Exception as e:
+            logger.error(f"Error getting ChromaDB stats: {e}")
+            return {
+                "error": str(e),
+                "collection_name": self.collection_name,
+                "document_count": 0
+            }
 
     def list_collections(self) -> List[str]:
         """List all available collections"""

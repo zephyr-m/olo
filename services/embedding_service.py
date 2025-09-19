@@ -17,6 +17,13 @@ class EmbeddingService:
     def __init__(self):
         self.model_name = "models/text-embedding-004"
         
+        # Настройка Google Generative AI
+        if settings.gemini_api_key:
+            genai.configure(api_key=settings.gemini_api_key)
+            logger.info("Google Generative AI настроен с API ключом")
+        else:
+            logger.warning("GEMINI_API_KEY не найден в настройках")
+        
     def generate_embedding(self, text: str) -> Optional[List[float]]:
         """Генерация эмбеддинга для текста"""
         try:

@@ -6,7 +6,7 @@ import json
 from typing import Dict, Set
 from fastapi import WebSocket, WebSocketDisconnect
 from fastapi.routing import APIRouter
-from services.rag_service import rag_service
+from services.unified_chat_service import unified_chat_service
 from core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -44,9 +44,38 @@ class ConnectionManager:
 manager = ConnectionManager()
 router = APIRouter()
 
+@router.websocket("/ws")
+async def websocket_endpoint_simple(websocket: WebSocket):
+    """WebSocket endpoint для живого чата (без user_id)"""
+    user_id = f"user_{len(manager.active_connections) + 1}"
+    await manager.connect(websocket, user_id)
+    
+    try:
+        while True:
+            # Получаем сообщение от клиента
+            data = await websocket.receive_text()
+            message_data = json.loads(data)
+            
+            message_type = message_data.get("type")
+            
+            if message_type == "chat":
+                await handle_chat_message(message_data, user_id)
+            elif message_type == "status_check":
+                await handle_status_check(user_id)
+            elif message_type == "mcp_command":
+                await handle_mcp_command(message_data, user_id)
+            else:
+                await manager.send_personal_message({
+                    "type": "error",
+                    "message": f"Неизвестный тип сообщения: {message_type}"
+                }, user_id)
+                
+    except WebSocketDisconnect:
+        manager.disconnect(user_id)
+
 @router.websocket("/ws/{user_id}")
 async def websocket_endpoint(websocket: WebSocket, user_id: str):
-    """WebSocket endpoint для живого чата"""
+    """WebSocket endpoint для живого чата (с user_id)"""
     await manager.connect(websocket, user_id)
     
     try:
@@ -78,29 +107,20 @@ async def handle_chat_message(message_data: dict, user_id: str):
     }, user_id)
     
     try:
-        # Получаем ответ от RAG системы
-        response = await rag_service.process_chat_request(user_message, user_id)
+        # Получаем модель из сообщения
+        model = message_data.get("model", "gemini-2.5-flash")
         
-        # Имитируем потоковый ответ (разбиваем на части)
-        full_response = response.get("response", "")
-        words = full_response.split()
+        # Получаем ответ от unified chat service
+        response = await unified_chat_service.process_chat(user_message, user_id, model)
         
-        current_text = ""
-        for i, word in enumerate(words):
-            current_text += word + " "
-            
-            # Отправляем частичный ответ
-            await manager.send_personal_message({
-                "type": "chat_stream",
-                "content": current_text,
-                "is_complete": i == len(words) - 1,
-                "sources": response.get("sources", []) if i == len(words) - 1 else [],
-                "tokens": response.get("tokens") if i == len(words) - 1 else None,
-                "cost": response.get("cost") if i == len(words) - 1 else None
-            }, user_id)
-            
-            # Небольшая задержка для эффекта печатания
-            await asyncio.sleep(0.05)
+        # Отправляем полный ответ (пока без streaming)
+        await manager.send_personal_message({
+            "type": "chat_response",
+            "response": response.get("response", ""),
+            "sources": response.get("sources", []),
+            "tokens": response.get("tokens", {}),
+            "cost": response.get("cost", {})
+        }, user_id)
         
     except Exception as e:
         await manager.send_personal_message({
