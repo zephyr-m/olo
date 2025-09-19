@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mobile RAG Server v0.1.0 - Панель управления</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .status-panel {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .status-item {
+            text-align: center;
+            padding: 15px;
+            border-radius: 10px;
+            border: 2px solid #f0f0f0;
+        }
+
+        .status-item.healthy {
+            border-color: #28a745;
+            background: #f8fff9;
+        }
+
+        .status-item.warning {
+            border-color: #ffc107;
+            background: #fffdf0;
+        }
+
+        .status-item.error {
+            border-color: #dc3545;
+            background: #fff8f8;
+        }
+
+        .apps-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .app-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .app-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .app-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .app-icon {
+            font-size: 2em;
+            margin-right: 15px;
+        }
+
+        .app-title {
+            font-size: 1.3em;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .app-description {
+            color: #666;
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+
+        .app-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #4a90e2;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #357abd;
+        }
+
+        .btn-secondary {
+            background: #f8f9fa;
+            color: #333;
+            border: 1px solid #ddd;
+        }
+
+        .btn-secondary:hover {
+            background: #e9ecef;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+        }
+
+        .footer {
+            text-align: center;
+            color: white;
+            margin-top: 40px;
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 Mobile RAG Server v0.1.0</h1>
+            <p>Панель управления и запуска всех компонентов</p>
+        </div>
+
+        <!-- Статус системы -->
+        <div class="status-panel">
+            <h2 style="margin-bottom: 20px; text-align: center;">📊 Статус системы</h2>
+            <div class="status-grid">
+                <div class="status-item" id="apiStatus">
+                    <h3>🔧 RAG API</h3>
+                    <p id="apiStatusText">Проверка...</p>
+                </div>
+                <div class="status-item" id="geminiStatus">
+                    <h3>🤖 Gemini AI</h3>
+                    <p id="geminiStatusText">Проверка...</p>
+                </div>
+                <div class="status-item" id="dbStatus">
+                    <h3>🗄️ ArangoDB</h3>
+                    <p id="dbStatusText">Проверка...</p>
+                </div>
+                <div class="status-item" id="mcpStatus">
+                    <h3>🔧 MCP Tools</h3>
+                    <p id="mcpStatusText">Проверка...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Приложения -->
+        <div class="apps-grid">
+            <!-- API и документация -->
+            <div class="app-card">
+                <div class="app-header">
+                    <div class="app-icon">🌐</div>
+                    <div class="app-title">API & Документация</div>
+                </div>
+                <div class="app-description">
+                    REST API сервер с автодокументацией Swagger и мониторингом здоровья системы.
+                </div>
+                <div class="app-buttons">
+                    <a href="http://localhost:8003/health" target="_blank" class="btn btn-primary">Health Check</a>
+                    <a href="http://localhost:8003/docs" target="_blank" class="btn btn-secondary">Swagger UI</a>
+                    <button onclick="startServer()" class="btn btn-success">Запустить API</button>
+                </div>
+            </div>
+
+
+
+            <!-- Мессенджер v3 -->
+            <div class="app-card">
+                <div class="app-header">
+                    <div class="app-icon">💬</div>
+                    <div class="app-title">Мессенджер v3</div>
+                </div>
+                <div class="app-description">
+                    Рефакторированная версия с модульной архитектурой и улучшенным отображением стоимости.
+                </div>
+                <div class="app-buttons">
+                    <a href="messenger_v3.html" target="_blank" class="btn btn-primary">Открыть</a>
+                </div>
+            </div>
+
+
+
+            <!-- Тесты -->
+            <div class="app-card">
+                <div class="app-header">
+                    <div class="app-icon">🧪</div>
+                    <div class="app-title">Автотесты</div>
+                </div>
+                <div class="app-description">
+                    Полное покрытие тестами: unit, API, интеграционные тесты и анализ покрытия кода.
+                </div>
+                <div class="app-buttons">
+                    <button onclick="runTests()" class="btn btn-primary">Запустить тесты</button>
+                    <button onclick="runCoverage()" class="btn btn-secondary">Покрытие кода</button>
+                </div>
+            </div>
+
+            <!-- Управление сервером -->
+            <div class="app-card">
+                <div class="app-header">
+                    <div class="app-icon">⚙️</div>
+                    <div class="app-title">Управление сервером</div>
+                </div>
+                <div class="app-description">
+                    Запуск, остановка и мониторинг RAG сервера с автосохранением диалогов.
+                </div>
+                <div class="app-buttons">
+                    <button onclick="startServer()" class="btn btn-success">Запустить</button>
+                    <button onclick="stopServer()" class="btn btn-secondary">Остановить</button>
+                    <button onclick="restartServer()" class="btn btn-primary">Перезапустить</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>Mobile RAG Server v0.1.0 - Полнофункциональная RAG система с векторными эмбеддингами</p>
+        </div>
+    </div>
+
+    <script>
+        // Проверка статуса при загрузке
+        window.onload = function() {
+            checkSystemStatus();
+        };
+
+        async function checkSystemStatus() {
+            try {
+                const response = await fetch('http://localhost:8003/health');
+                const data = await response.json();
+                
+                // API статус
+                updateStatus('apiStatus', 'apiStatusText', 'healthy', '🟢 Работает (порт 8003)');
+                
+                // Gemini статус
+                const geminiStatus = data.services?.gemini === 'healthy' ? 'healthy' : 'error';
+                const geminiText = geminiStatus === 'healthy' ? '🟢 Подключен' : '🔴 Недоступен';
+                updateStatus('geminiStatus', 'geminiStatusText', geminiStatus, geminiText);
+                
+                // DB статус
+                const dbStatus = data.services?.arangodb === 'healthy' ? 'healthy' : 'error';
+                const dbText = dbStatus === 'healthy' ? '🟢 Подключена' : '🔴 Недоступна';
+                updateStatus('dbStatus', 'dbStatusText', dbStatus, dbText);
+                
+                // MCP статус
+                const mcpStatus = data.services?.mcp === 'healthy' ? 'healthy' : 'warning';
+                const mcpText = mcpStatus === 'healthy' ? '🟢 Активны' : '🟡 Ожидание';
+                updateStatus('mcpStatus', 'mcpStatusText', mcpStatus, mcpText);
+                
+            } catch (error) {
+                updateStatus('apiStatus', 'apiStatusText', 'error', '🔴 Недоступен');
+                updateStatus('geminiStatus', 'geminiStatusText', 'error', '🔴 Недоступен');
+                updateStatus('dbStatus', 'dbStatusText', 'error', '🔴 Недоступна');
+                updateStatus('mcpStatus', 'mcpStatusText', 'error', '🔴 Недоступны');
+            }
+        }
+
+        function updateStatus(elementId, textId, status, text) {
+            const element = document.getElementById(elementId);
+            const textElement = document.getElementById(textId);
+            
+            element.className = `status-item ${status}`;
+            textElement.textContent = text;
+        }
+
+        function startServer() {
+            alert('Сервер запускается...\nВыполните: python3 app.py');
+            setTimeout(checkSystemStatus, 3000);
+        }
+
+        function stopServer() {
+            alert('Остановка сервера...\nВыполните: pkill -f "python3 app.py"');
+        }
+
+        function restartServer() {
+            alert('Перезапуск сервера...\nВыполните: pkill -f "python3 app.py" && python3 app.py');
+            setTimeout(checkSystemStatus, 5000);
+        }
+
+        function runTests() {
+            alert('Запуск тестов...\nВыполните: python run_tests.py');
+        }
+
+        function runCoverage() {
+            alert('Анализ покрытия...\nВыполните: pytest --cov=. --cov-report=html');
+        }
+    </script>
+</body>
+</html>

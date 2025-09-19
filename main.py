@@ -12,7 +12,7 @@ from core.bootstrap import bootstrap_services
 from core.logging import setup_logging
 from core.middleware import TracingMiddleware, MetricsMiddleware
 from routers import chat, documents, health, embeddings, monitoring, security
-from websocket_server import router as websocket_router
+# from websocket_server import router as websocket_router  # Временно отключено
 
 # Настройка логирования
 logging.basicConfig(
@@ -65,7 +65,7 @@ app.include_router(chat.router)
 app.include_router(documents.router)
 app.include_router(embeddings.router)
 app.include_router(monitoring.router)
-app.include_router(websocket_router)
+# app.include_router(websocket_router)  # Временно отключено
 
 # Статические файлы
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -75,6 +75,10 @@ from fastapi.responses import FileResponse
 
 @app.get("/")
 async def root():
+    return FileResponse("templates/index.html")
+
+@app.get("/dashboard")  
+async def dashboard():
     return FileResponse("templates/index.html")
 
 @app.get("/messenger")
