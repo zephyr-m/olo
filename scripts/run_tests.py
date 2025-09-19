@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Скрипт для запуска всех тестов"""
+"""Скрипт для запуска всех тестов (перемещен в scripts/)"""
 import subprocess
 import sys
 import os
+
+# Добавляем родительскую папку в путь для импортов
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 def run_command(cmd, description):

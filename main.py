@@ -70,6 +70,21 @@ app.include_router(websocket_router)
 # Статические файлы
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
+# Шаблоны (для отладки)
+from fastapi.responses import FileResponse
+
+@app.get("/")
+async def root():
+    return FileResponse("templates/index.html")
+
+@app.get("/messenger")
+async def messenger():
+    return FileResponse("templates/messenger.html")
+
+@app.get("/test")
+async def test():
+    return FileResponse("templates/test_messenger.html")
+
 
 if __name__ == "__main__":
     logger.info(f"Запуск сервера на {settings.host}:{settings.port}")
