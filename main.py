@@ -12,7 +12,7 @@ from core.bootstrap import bootstrap_services
 from core.logging import setup_logging
 from core.middleware import TracingMiddleware, MetricsMiddleware
 from routers import chat, documents, health, embeddings, monitoring, security
-# from websocket_server import router as websocket_router  # Временно отключено
+from servers.websocket_server import router as websocket_router  # ✅ Включили WebSocket!
 
 # Настройка логирования
 logging.basicConfig(
@@ -65,7 +65,7 @@ app.include_router(chat.router)
 app.include_router(documents.router)
 app.include_router(embeddings.router)
 app.include_router(monitoring.router)
-# app.include_router(websocket_router)  # Временно отключено
+app.include_router(websocket_router)  # ✅ Подключили WebSocket!
 
 # Статические файлы
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -88,6 +88,10 @@ async def messenger():
 @app.get("/test")
 async def test():
     return FileResponse("templates/test_messenger.html")
+
+@app.get("/live-chat")  
+async def live_chat():
+    return FileResponse("templates/live_chat.html")
 
 
 if __name__ == "__main__":

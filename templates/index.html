@@ -514,6 +514,12 @@
                         </svg>
                         Messenger
                     </a>
+                    <a href="#" class="nav-item" onclick="openService('/live-chat')" style="border-left: 3px solid #10b981 !important; background: rgba(16, 185, 129, 0.1);">
+                        <svg class="nav-icon" viewBox="0 0 24 24">
+                            <path d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                        </svg>
+                        ⚡ Live Chat
+                    </a>
                     <a href="#" class="nav-item" onclick="openService('/test')">
                         <svg class="nav-icon" viewBox="0 0 24 24">
                             <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
@@ -675,12 +681,12 @@
                                 <h3>RAG Messenger</h3>
                                 <div class="service-status">
                                     <div class="status-indicator healthy"></div>
-                                    Chat Interface
+                                    HTTP Chat Interface
                                 </div>
                             </div>
                         </div>
                         <p class="service-description">
-                            Intelligent chat interface with context-aware responses, document retrieval, 
+                            Traditional chat interface with context-aware responses, document retrieval, 
                             and conversation history powered by vector embeddings.
                         </p>
                         <div class="service-actions">
@@ -691,6 +697,37 @@
                                 Open Chat
                             </a>
                             <a href="http://localhost:8004/test" target="_blank" class="btn btn-secondary">Test Interface</a>
+                        </div>
+                    </div>
+
+                    <!-- ✅ НОВАЯ КАРТОЧКА ЖИВОГО ЧАТА -->
+                    <div class="service-card" style="border: 2px solid #10b981; background: linear-gradient(135deg, rgba(16, 185, 129, 0.05), rgba(5, 150, 105, 0.1));">
+                        <div class="service-header">
+                            <div class="service-icon" style="background: #10b981;">
+                                <svg class="nav-icon" viewBox="0 0 24 24">
+                                    <path d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                                </svg>
+                            </div>
+                            <div class="service-info">
+                                <h3>⚡ Live Chat</h3>
+                                <div class="service-status">
+                                    <div class="status-indicator healthy" style="background: #10b981;"></div>
+                                    WebSocket Real-time
+                                </div>
+                            </div>
+                        </div>
+                        <p class="service-description">
+                            🔥 <strong>Живой чат в реальном времени!</strong> WebSocket соединение, мгновенные ответы, 
+                            typing indicators, и полностью интерактивный интерфейс без задержек.
+                        </p>
+                        <div class="service-actions">
+                            <a href="http://localhost:8004/live-chat" target="_blank" class="btn btn-success" style="background: #10b981;">
+                                <svg class="metric-icon" viewBox="0 0 24 24">
+                                    <path d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                                </svg>
+                                Открыть Live Chat
+                            </a>
+                            <a href="http://localhost:8004/messenger" target="_blank" class="btn btn-secondary">Обычный чат</a>
                         </div>
                     </div>
 

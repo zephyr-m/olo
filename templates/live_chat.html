@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>⚡ Живой чат - Mobile RAG Server</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #0f172a;
+            color: #f1f5f9;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .header {
+            background: #1e293b;
+            padding: 1rem 2rem;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .header h1 {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+        
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+            padding: 0.5rem 1rem;
+            background: #334155;
+            border-radius: 1rem;
+        }
+        
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ef4444;
+            animation: pulse 2s infinite;
+        }
+        
+        .status-dot.connected {
+            background: #10b981;
+        }
+        
+        .status-dot.connecting {
+            background: #f59e0b;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .chat-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            max-width: 900px;
+            margin: 0 auto;
+            width: 100%;
+            padding: 0 1rem;
+        }
+        
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 2rem 0;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            scroll-behavior: smooth;
+        }
+        
+        .message {
+            display: flex;
+            gap: 1rem;
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .message.user {
+            justify-content: flex-end;
+        }
+        
+        .message-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+        
+        .message.user .message-avatar {
+            background: #3b82f6;
+            order: 2;
+        }
+        
+        .message.ai .message-avatar {
+            background: #10b981;
+        }
+        
+        .message-content {
+            max-width: 70%;
+            padding: 1rem 1.5rem;
+            border-radius: 1rem;
+            line-height: 1.6;
+            position: relative;
+        }
+        
+        .message.user .message-content {
+            background: #3b82f6;
+            color: white;
+            border-bottom-right-radius: 0.25rem;
+        }
+        
+        .message.ai .message-content {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-bottom-left-radius: 0.25rem;
+        }
+        
+        .message-time {
+            font-size: 0.75rem;
+            color: #64748b;
+            margin-top: 0.25rem;
+        }
+        
+        .typing-indicator {
+            display: none;
+            padding: 1rem 1.5rem;
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 1rem;
+            max-width: 120px;
+            margin-left: 56px;
+        }
+        
+        .typing-indicator.show {
+            display: block;
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        .typing-dots {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+        }
+        
+        .typing-dots span {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #64748b;
+            animation: typing 1.4s infinite;
+        }
+        
+        .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+        
+        @keyframes typing {
+            0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+            30% { transform: translateY(-8px); opacity: 1; }
+        }
+        
+        .input-area {
+            padding: 2rem 0;
+            border-top: 1px solid #334155;
+            background: #0f172a;
+        }
+        
+        .input-container {
+            display: flex;
+            gap: 1rem;
+            align-items: flex-end;
+        }
+        
+        .input-group {
+            flex: 1;
+            position: relative;
+        }
+        
+        .message-input {
+            width: 100%;
+            min-height: 60px;
+            padding: 1rem 1.5rem;
+            background: #1e293b;
+            border: 2px solid #334155;
+            border-radius: 1rem;
+            color: #f1f5f9;
+            font-family: inherit;
+            font-size: 1rem;
+            resize: none;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+        
+        .message-input:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+        
+        .message-input::placeholder {
+            color: #64748b;
+        }
+        
+        .send-button {
+            width: 60px;
+            height: 60px;
+            background: #3b82f6;
+            border: none;
+            border-radius: 1rem;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            flex-shrink: 0;
+        }
+        
+        .send-button:hover:not(:disabled) {
+            background: #2563eb;
+            transform: translateY(-2px);
+        }
+        
+        .send-button:disabled {
+            background: #374151;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .send-button svg {
+            width: 24px;
+            height: 24px;
+            transform: rotate(45deg);
+        }
+        
+        .model-selector {
+            position: absolute;
+            top: -40px;
+            right: 0;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.875rem;
+            color: #64748b;
+        }
+        
+        .model-selector select {
+            background: #334155;
+            border: 1px solid #475569;
+            border-radius: 0.5rem;
+            color: #f1f5f9;
+            padding: 0.25rem 0.5rem;
+            font-size: 0.75rem;
+        }
+        
+        /* Анимация отправки */
+        .sending {
+            animation: sending 0.6s ease-out;
+        }
+        
+        @keyframes sending {
+            0% { transform: scale(1); }
+            50% { transform: scale(0.95); }
+            100% { transform: scale(1); }
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .header {
+                padding: 1rem;
+            }
+            
+            .chat-container {
+                padding: 0 0.5rem;
+            }
+            
+            .message-content {
+                max-width: 85%;
+            }
+            
+            .input-area {
+                padding: 1rem 0;
+            }
+            
+            .model-selector {
+                position: static;
+                margin-bottom: 0.5rem;
+            }
+        }
+        
+        /* Скроллбар */
+        .messages::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .messages::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        
+        .messages::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+        
+        .messages::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>
+            ⚡ Живой RAG чат
+        </h1>
+        <div class="status" id="connectionStatus">
+            <div class="status-dot" id="statusDot"></div>
+            <span id="statusText">Подключение...</span>
+        </div>
+    </div>
+
+    <div class="chat-container">
+        <div class="messages" id="messages">
+            <div class="message ai">
+                <div class="message-avatar">🤖</div>
+                <div class="message-content">
+                    <div>Привет! Я ваш живой RAG ассистент. Теперь мы общаемся через WebSocket - всё в реальном времени! ⚡</div>
+                    <div class="message-time" id="welcomeTime"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="typing-indicator" id="typingIndicator">
+            <div class="typing-dots">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+
+        <div class="input-area">
+            <div class="input-container">
+                <div class="input-group">
+                    <div class="model-selector">
+                        <label for="modelSelect">Модель:</label>
+                        <select id="modelSelect">
+                            <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+                            <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+                            <option value="gemini-2.0-flash-lite">Gemini 2.0 Flash Lite</option>
+                        </select>
+                    </div>
+                    <textarea 
+                        id="messageInput" 
+                        class="message-input" 
+                        placeholder="Напишите сообщение... (Enter для отправки)"
+                        rows="1"
+                    ></textarea>
+                </div>
+                <button id="sendButton" class="send-button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="22" y1="2" x2="11" y2="13"></line>
+                        <polygon points="22,2 15,22 11,13 2,9"></polygon>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class LiveChat {
+            constructor() {
+                this.ws = null;
+                this.isConnected = false;
+                this.reconnectAttempts = 0;
+                this.maxReconnectAttempts = 5;
+                this.reconnectDelay = 1000;
+                
+                this.elements = {
+                    messages: document.getElementById('messages'),
+                    messageInput: document.getElementById('messageInput'),
+                    sendButton: document.getElementById('sendButton'),
+                    typingIndicator: document.getElementById('typingIndicator'),
+                    statusDot: document.getElementById('statusDot'),
+                    statusText: document.getElementById('statusText'),
+                    modelSelect: document.getElementById('modelSelect')
+                };
+                
+                this.init();
+            }
+            
+            init() {
+                this.connect();
+                this.setupEventListeners();
+                this.updateWelcomeTime();
+            }
+            
+            connect() {
+                const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                const wsUrl = `${protocol}//${window.location.host}/ws`;
+                
+                this.updateStatus('connecting', 'Подключение...');
+                
+                try {
+                    this.ws = new WebSocket(wsUrl);
+                    
+                    this.ws.onopen = () => {
+                        this.isConnected = true;
+                        this.reconnectAttempts = 0;
+                        this.updateStatus('connected', 'Подключено');
+                        console.log('WebSocket connected');
+                    };
+                    
+                    this.ws.onmessage = (event) => {
+                        this.handleMessage(JSON.parse(event.data));
+                    };
+                    
+                    this.ws.onclose = () => {
+                        this.isConnected = false;
+                        this.updateStatus('disconnected', 'Отключено');
+                        this.attemptReconnect();
+                    };
+                    
+                    this.ws.onerror = (error) => {
+                        console.error('WebSocket error:', error);
+                        this.updateStatus('error', 'Ошибка подключения');
+                    };
+                    
+                } catch (error) {
+                    console.error('Failed to create WebSocket:', error);
+                    this.updateStatus('error', 'Не удалось подключиться');
+                }
+            }
+            
+            attemptReconnect() {
+                if (this.reconnectAttempts < this.maxReconnectAttempts) {
+                    this.reconnectAttempts++;
+                    this.updateStatus('connecting', `Переподключение... (${this.reconnectAttempts}/${this.maxReconnectAttempts})`);
+                    
+                    setTimeout(() => {
+                        this.connect();
+                    }, this.reconnectDelay * this.reconnectAttempts);
+                } else {
+                    this.updateStatus('error', 'Не удалось подключиться');
+                }
+            }
+            
+            updateStatus(status, text) {
+                this.elements.statusDot.className = `status-dot ${status}`;
+                this.elements.statusText.textContent = text;
+            }
+            
+            setupEventListeners() {
+                // Отправка сообщения
+                this.elements.sendButton.addEventListener('click', () => {
+                    this.sendMessage();
+                });
+                
+                // Enter для отправки, Shift+Enter для новой строки
+                this.elements.messageInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        this.sendMessage();
+                    }
+                });
+                
+                // Автоматическое изменение высоты textarea
+                this.elements.messageInput.addEventListener('input', () => {
+                    this.autoResizeTextarea();
+                });
+            }
+            
+            autoResizeTextarea() {
+                const textarea = this.elements.messageInput;
+                textarea.style.height = 'auto';
+                textarea.style.height = Math.min(textarea.scrollHeight, 120) + 'px';
+            }
+            
+            sendMessage() {
+                const message = this.elements.messageInput.value.trim();
+                if (!message || !this.isConnected) return;
+                
+                const model = this.elements.modelSelect.value;
+                
+                // Добавляем сообщение пользователя
+                this.addMessage('user', message);
+                
+                // Очищаем input
+                this.elements.messageInput.value = '';
+                this.autoResizeTextarea();
+                
+                // Показываем индикатор печати
+                this.showTypingIndicator();
+                
+                // Отправляем через WebSocket
+                this.ws.send(JSON.stringify({
+                    type: 'chat',
+                    message: message,
+                    model: model,
+                    user_id: 'live_chat_user_' + Date.now()
+                }));
+                
+                // Анимация отправки
+                this.elements.sendButton.classList.add('sending');
+                setTimeout(() => {
+                    this.elements.sendButton.classList.remove('sending');
+                }, 600);
+            }
+            
+            handleMessage(data) {
+                if (data.type === 'chat_response') {
+                    this.hideTypingIndicator();
+                    this.addMessage('ai', data.response, data);
+                } else if (data.type === 'error') {
+                    this.hideTypingIndicator();
+                    this.addMessage('ai', `Ошибка: ${data.message}`, null, true);
+                } else if (data.type === 'typing') {
+                    // Можно добавить более детальный индикатор печати
+                    this.showTypingIndicator();
+                }
+            }
+            
+            addMessage(type, content, metadata = null, isError = false) {
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `message ${type}`;
+                
+                const avatar = document.createElement('div');
+                avatar.className = 'message-avatar';
+                avatar.textContent = type === 'user' ? '👤' : '🤖';
+                
+                const contentDiv = document.createElement('div');
+                contentDiv.className = 'message-content';
+                if (isError) {
+                    contentDiv.style.borderColor = '#ef4444';
+                    contentDiv.style.backgroundColor = '#1f1f1f';
+                }
+                
+                const textDiv = document.createElement('div');
+                textDiv.innerHTML = this.formatMessage(content);
+                
+                const timeDiv = document.createElement('div');
+                timeDiv.className = 'message-time';
+                timeDiv.textContent = new Date().toLocaleTimeString();
+                
+                contentDiv.appendChild(textDiv);
+                contentDiv.appendChild(timeDiv);
+                
+                // Добавляем метаданные для AI сообщений
+                if (metadata && type === 'ai') {
+                    const metaDiv = document.createElement('div');
+                    metaDiv.style.fontSize = '0.75rem';
+                    metaDiv.style.color = '#64748b';
+                    metaDiv.style.marginTop = '0.5rem';
+                    metaDiv.style.paddingTop = '0.5rem';
+                    metaDiv.style.borderTop = '1px solid #334155';
+                    
+                    const parts = [];
+                    if (metadata.tokens) {
+                        parts.push(`Токены: ${metadata.tokens.total || 0}`);
+                    }
+                    if (metadata.cost) {
+                        parts.push(`Стоимость: $${metadata.cost.total_cost || 0}`);
+                    }
+                    if (metadata.sources && metadata.sources.length > 0) {
+                        parts.push(`Источники: ${metadata.sources.length}`);
+                    }
+                    
+                    if (parts.length > 0) {
+                        metaDiv.textContent = parts.join(' • ');
+                        contentDiv.appendChild(metaDiv);
+                    }
+                }
+                
+                messageDiv.appendChild(avatar);
+                messageDiv.appendChild(contentDiv);
+                
+                this.elements.messages.appendChild(messageDiv);
+                this.scrollToBottom();
+            }
+            
+            formatMessage(message) {
+                // Простое форматирование markdown
+                return message
+                    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                    .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                    .replace(/`(.*?)`/g, '<code style="background: #334155; padding: 0.2rem 0.4rem; border-radius: 0.25rem;">$1</code>')
+                    .replace(/\n/g, '<br>');
+            }
+            
+            showTypingIndicator() {
+                this.elements.typingIndicator.classList.add('show');
+                this.scrollToBottom();
+            }
+            
+            hideTypingIndicator() {
+                this.elements.typingIndicator.classList.remove('show');
+            }
+            
+            scrollToBottom() {
+                setTimeout(() => {
+                    this.elements.messages.scrollTop = this.elements.messages.scrollHeight;
+                }, 100);
+            }
+            
+            updateWelcomeTime() {
+                const welcomeTime = document.getElementById('welcomeTime');
+                if (welcomeTime) {
+                    welcomeTime.textContent = new Date().toLocaleTimeString();
+                }
+            }
+        }
+        
+        // Инициализация при загрузке страницы
+        document.addEventListener('DOMContentLoaded', () => {
+            new LiveChat();
+        });
+    </script>
+</body>
+</html>
