@@ -21,7 +21,7 @@ def get_database():
 
 @router.post("/chat", response_model=ChatResponse)
 @performance_tracker.track_request("/chat")
-async def chat(request: ChatRequest, db=Depends(get_database)):
+async def chat(request: ChatRequest):
     """Основной endpoint для RAG системы"""
     logger = get_logger(__name__, user_id=request.user_id, model=request.model)
     

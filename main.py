@@ -3,6 +3,7 @@ import logging
 import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 
 from config.settings import settings
@@ -65,6 +66,9 @@ app.include_router(documents.router)
 app.include_router(embeddings.router)
 app.include_router(monitoring.router)
 app.include_router(websocket_router)
+
+# Статические файлы
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
 if __name__ == "__main__":

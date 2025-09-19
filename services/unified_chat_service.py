@@ -67,6 +67,11 @@ class UnifiedChatService:
     
     async def _get_chat_history(self, user_id: str, limit: int = 15) -> List[Dict[str, Any]]:
         """Получение истории чата"""
+        # При отключенной ArangoDB возвращаем пустую историю
+        if settings.disable_arangodb:
+            logger.info(f"Chat history empty (ArangoDB disabled) for user: {sanitize_log_input(user_id)}")
+            return []
+            
         db = db_manager.get_database()
         if not db or not db.has_collection('chat_sessions'):
             return []
@@ -238,6 +243,11 @@ class UnifiedChatService:
     ) -> bool:
         """Сохранение сессии чата"""
         try:
+            # При отключенной ArangoDB просто логируем
+            if settings.disable_arangodb:
+                logger.info(f"Chat session logged (ArangoDB disabled): user={sanitize_log_input(user_id)}, docs_found={docs_count}")
+                return True
+            
             db = db_manager.get_database()
             if not db:
                 return False

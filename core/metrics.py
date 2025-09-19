@@ -2,6 +2,7 @@
 Система метрик для мониторинга
 """
 import time
+import functools
 from typing import Dict, Any, Optional
 from collections import defaultdict, deque
 from threading import Lock
@@ -90,6 +91,7 @@ class PerformanceTracker:
     def track_request(self, endpoint: str, method: str = "POST"):
         """Декоратор для отслеживания запросов"""
         def decorator(func):
+            @functools.wraps(func)
             async def wrapper(*args, **kwargs):
                 start_time = time.time()
                 labels = {"endpoint": endpoint, "method": method}
@@ -111,6 +113,7 @@ class PerformanceTracker:
     def track_ai_request(self, model: str):
         """Трекер для AI запросов"""
         def decorator(func):
+            @functools.wraps(func)
             async def wrapper(*args, **kwargs):
                 start_time = time.time()
                 labels = {"model": model}

@@ -18,6 +18,11 @@ class DatabaseManager:
     
     def connect(self) -> Optional[StandardDatabase]:
         """Подключение к базе данных"""
+        # Проверяем флаг отключения ArangoDB
+        if settings.disable_arangodb:
+            logger.info("ArangoDB отключена в настройках (disable_arangodb=True)")
+            return None
+            
         if self._db:
             return self._db
             
@@ -43,10 +48,14 @@ class DatabaseManager:
     
     def get_database(self) -> Optional[StandardDatabase]:
         """Получить подключение к БД"""
+        if settings.disable_arangodb:
+            return None
         return self._db or self.connect()
     
     def is_healthy(self) -> bool:
         """Проверка состояния подключения"""
+        if settings.disable_arangodb:
+            return False
         if not self._db:
             return False
         

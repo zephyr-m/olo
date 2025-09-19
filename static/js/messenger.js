@@ -115,10 +115,24 @@ class RAGMessenger {
         const chatArea = document.getElementById('chatArea');
         const messageDiv = document.createElement('div');
         messageDiv.className = `message ${sender}`;
-        
+
+        // Ensure text is a string
+        if (typeof text !== 'string') {
+            if (text && typeof text === 'object' && text.response) {
+                text = text.response;
+            } else if (text && typeof text === 'object') {
+                text = JSON.stringify(text, null, 2);
+            } else {
+                text = String(text);
+            }
+        }
+
         let sourcesHtml = '';
         if (sources && sources.length > 0) {
-            sourcesHtml = `<div class="sources">Источники: ${sources.join(', ')}</div>`;
+            const sourcesList = sources.map(source =>
+                typeof source === 'string' ? source : (source.title || source.id || source.url || '[Источник]')
+            ).join(', ');
+            sourcesHtml = `<div class="sources">Источники: ${sourcesList}</div>`;
         }
         
         let tokenHtml = '';

@@ -19,15 +19,15 @@ router = APIRouter(prefix="/documents", tags=["documents"])
 from services.embedding_service import embedding_service
 
 
-def get_database():
-    """Dependency для проверки БД"""
-    if not db_manager.get_database():
-        raise HTTPException(status_code=503, detail="ArangoDB недоступна")
-    return db_manager.get_database()
+# def get_database():
+#     """Dependency для проверки БД"""
+#     if not db_manager.get_database():
+#         raise HTTPException(status_code=503, detail="ArangoDB недоступна")
+#     return db_manager.get_database()
 
 
 @router.post("/", response_model=DocumentResponse)
-async def add_document(request: DocumentRequest, db=Depends(get_database)):
+async def add_document(request: DocumentRequest): # Удалена зависимость от get_database
     """Добавление документов в базу знаний"""
     try:
         now = format_datetime(get_utc_now())
@@ -39,10 +39,10 @@ async def add_document(request: DocumentRequest, db=Depends(get_database)):
             "updated_at": now
         }
         
-        collection = db.collection('documents')
-        result = collection.insert(document_data)
+        # collection = db.collection('documents') # Закомментировано
+        # result = collection.insert(document_data) # Закомментировано
 
-        logger.info(f"Документ сохранён: {sanitize_log_input(request.title)} с ID: {result['_key']}")
+        # logger.info(f"Документ сохранён: {sanitize_log_input(request.title)} с ID: {result['_key']}") # Закомментировано
 
         # Also add to ChromaDB vector store for context storage
         chroma_doc = {
@@ -50,7 +50,7 @@ async def add_document(request: DocumentRequest, db=Depends(get_database)):
             "metadata": {
                 "title": request.title,
                 **request.metadata,
-                "arangodb_id": result['_key'],
+                # "arangodb_id": result['_key'], # Закомментировано
                 "created_at": now
             }
         }
@@ -58,14 +58,11 @@ async def add_document(request: DocumentRequest, db=Depends(get_database)):
 
         return DocumentResponse(
             status="success",
-            message=f"Документ '{request.title}' добавлен в базы знаний (ArangoDB + ChromaDB)",
-            document_id=result['_key'],
-            document_key=result['_id']
+            message=f"Документ '{request.title}' добавлен в базу знаний (только ChromaDB)",
+            document_id="chroma_only", # Заглушка
+            document_key="chroma_only" # Заглушка
         )
         
-    except ArangoError as e:
-        logger.error(f"ArangoDB ошибка: {sanitize_log_input(str(e))}")
-        raise HTTPException(status_code=500, detail=f"ArangoDB ошибка: {str(e)}")
     except Exception as e:
         logger.error(f"Ошибка при добавлении документа: {sanitize_log_input(str(e))}")
         raise HTTPException(status_code=500, detail="Ошибка при добавлении документа")
@@ -75,44 +72,14 @@ async def add_document(request: DocumentRequest, db=Depends(get_database)):
 async def get_documents(
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
-    collection: str = Query(None),
-    db=Depends(get_database)
-):
-    """Оптимизированное получение документов с кэшированием"""
-    try:
-        # Валидация параметров
-        page, size = validate_page_params(page, size, settings.max_page_size)
-        
-        # Проверка кэша
-        cache_key = cache_key_for_documents(page, size, collection)
-        cached_result = cache.get(cache_key)
-        if cached_result:
-            return cached_result
-        
-        # Оптимизированный запрос (документы + подсчет в одном запросе)
-        query = OptimizedQueries.get_documents_with_count(page, size, collection)
-        bind_vars = {}
-        if collection:
-            bind_vars['collection'] = collection
-        
-        cursor = db.aql.execute(query, bind_vars=bind_vars)
-        result = list(cursor)[0]
-        
-        response = {
-            "documents": result['documents'],
-            "total": result['total'],
-            "page": result['page'],
-            "size": result['size'],
-            "pages": (result['total'] + size - 1) // size
-        }
-        
-        # Кэширование на 2 минуты
-        cache.set(cache_key, response, ttl=120)
-        
-        return response
-        
-    except (ValidationException, DatabaseException) as e:
-        return ErrorHandler.handle_exception(e)
-    except Exception as e:
-        logger.error(f"Ошибка при получении документов: {sanitize_log_input(str(e))}")
-        return ErrorHandler.handle_exception(e)
+    collection: str = Query(None)
+): # Удалена зависимость от get_database
+    """Оптимизированное получение документов с кэшированием (временно отключено)"""
+    logger.warning("ArangoDB document retrieval is temporarily disabled.")
+    return {
+        "documents": [],
+        "total": 0,
+        "page": page,
+        "size": size,
+        "pages": 0
+    }

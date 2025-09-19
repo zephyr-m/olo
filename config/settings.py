@@ -52,9 +52,20 @@ class Settings(BaseSettings):
         default="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
     )
     
+    # ArangoDB отключение (временно)
+    disable_arangodb: bool = Field(default=True)
+    
     # Timezone (не поле модели)
     timezone: ClassVar = timezone.utc
 
+
+# Ценообразование моделей
+MODEL_PRICING = {
+    "gemini-2.5-flash": {"input": 0.30, "output": 2.50, "name": "Gemini 2.5 Flash"},
+    "gemini-2.5-pro": {"input": 1.25, "output": 10.00, "name": "Gemini 2.5 Pro"},
+    "gemini-2.0-flash": {"input": 0.10, "output": 0.40, "name": "Gemini 2.0 Flash"},
+    "gemini-2.0-flash-lite": {"input": 0.075, "output": 0.30, "name": "Gemini 2.0 Flash Lite"}
+}
 
 # Глобальный экземпляр настроек
 settings = Settings()

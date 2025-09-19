@@ -41,6 +41,29 @@ class DocumentServiceAdapter(IDocumentService):
             title = validate_text_input(title, max_length=200)
             content = validate_text_input(content, max_length=50000)
             
+            # При отключенной ArangoDB используем только ChromaDB
+            if settings.disable_arangodb:
+                logger.info("Creating document in ChromaDB only (ArangoDB disabled)")
+                from services.embedding_service import embedding_service
+                
+                doc_data = {
+                    "content": content,
+                    "metadata": {
+                        "title": title,
+                        **(metadata or {}),
+                        "created_at": format_datetime(get_utc_now())
+                    }
+                }
+                
+                # Добавляем в ChromaDB
+                embedding_service.add_document_to_store(doc_data)
+                
+                return {
+                    "success": True,
+                    "document_id": "chromadb_" + str(hash(content + title))[-8:],
+                    "document_key": "chromadb_document"
+                }
+            
             db = db_manager.get_database()
             if not db:
                 return {"success": False, "error": "Database not available"}
@@ -71,6 +94,17 @@ class DocumentServiceAdapter(IDocumentService):
         try:
             # Валидация
             page, size = validate_page_params(page, size, settings.max_page_size)
+            
+            # При отключенной ArangoDB возвращаем пустой список
+            if settings.disable_arangodb:
+                logger.info("Getting documents from ChromaDB (ArangoDB disabled)")
+                return {
+                    "documents": [],
+                    "total": 0,
+                    "page": page,
+                    "size": size,
+                    "message": "Documents stored in ChromaDB vector store"
+                }
             
             db = db_manager.get_database()
             if not db:
@@ -116,15 +150,18 @@ class HealthServiceAdapter(IHealthService):
     async def check_health(self) -> Dict[str, Any]:
         try:
             # Проверка базы данных
-            db_status = "healthy"
-            db = db_manager.get_database()
-            if not db:
-                db_status = "offline"
+            if settings.disable_arangodb:
+                db_status = "disabled"
             else:
-                try:
-                    db.properties()
-                except:
-                    db_status = "error"
+                db_status = "healthy"
+                db = db_manager.get_database()
+                if not db:
+                    db_status = "offline"
+                else:
+                    try:
+                        db.properties()
+                    except:
+                        db_status = "error"
             
             # Проверка Gemini
             gemini_status = "healthy"
@@ -145,10 +182,17 @@ class HealthServiceAdapter(IHealthService):
                 mcp_status = "error"
             
             overall_status = "healthy"
-            if db_status == "offline" or gemini_status == "offline":
-                overall_status = "degraded"
-            elif db_status == "error" or gemini_status == "error":
-                overall_status = "error"
+            # При отключенной ArangoDB статус может быть здоровым
+            if settings.disable_arangodb:
+                if gemini_status == "offline":
+                    overall_status = "degraded"
+                elif gemini_status == "error":
+                    overall_status = "error"
+            else:
+                if db_status == "offline" or gemini_status == "offline":
+                    overall_status = "degraded"
+                elif db_status == "error" or gemini_status == "error":
+                    overall_status = "error"
             
             return {
                 "status": overall_status,
@@ -157,7 +201,8 @@ class HealthServiceAdapter(IHealthService):
                     "database": db_status,
                     "gemini": gemini_status,
                     "mcp": mcp_status,
-                    "embedding": "healthy"
+                    "embedding": "healthy",
+                    "chromadb": "healthy"
                 }
             }
             

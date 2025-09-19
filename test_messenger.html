@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Тест RAG мессенджера</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; }
+        .result { margin: 10px 0; padding: 10px; background: #f0f0f0; }
+        .success { background: #d4edda; }
+        .error { background: #f8d7da; }
+        button { padding: 10px 15px; margin: 5px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>🤖 Тест RAG мессенджера с ChromaDB</h1>
+    
+    <div class="test-section">
+        <h2>1. Проверка статуса сервера</h2>
+        <button onclick="testHealth()">Проверить здоровье</button>
+        <div id="health-result" class="result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>2. Тест чата</h2>
+        <input type="text" id="chatMessage" placeholder="Введите сообщение..." style="width: 300px; padding: 8px;">
+        <button onclick="testChat()">Отправить</button>
+        <div id="chat-result" class="result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>3. Тест документов</h2>
+        <input type="text" id="docTitle" placeholder="Заголовок" style="width: 200px; padding: 8px;">
+        <input type="text" id="docContent" placeholder="Содержимое" style="width: 300px; padding: 8px;">
+        <button onclick="testDocument()">Добавить документ</button>
+        <div id="doc-result" class="result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>4. Ссылка на мессенджер</h2>
+        <a href="messenger_v3.html" target="_blank">🚀 Открыть мессенджер v3</a>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8004';
+        
+        async function testHealth() {
+            const result = document.getElementById('health-result');
+            try {
+                const response = await fetch(`${API_BASE}/health`);
+                const data = await response.json();
+                result.className = 'result success';
+                result.innerHTML = `<strong>Статус:</strong> ${data.status}<br>
+                                   <strong>Версия:</strong> ${data.version}<br>
+                                   <strong>Сервисы:</strong> ${JSON.stringify(data.services, null, 2)}`;
+            } catch (error) {
+                result.className = 'result error';
+                result.innerHTML = `Ошибка: ${error.message}`;
+            }
+        }
+        
+        async function testChat() {
+            const message = document.getElementById('chatMessage').value;
+            const result = document.getElementById('chat-result');
+            
+            if (!message) {
+                result.className = 'result error';
+                result.innerHTML = 'Введите сообщение';
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE}/chat`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        message: message,
+                        user_id: 'test_user'
+                    })
+                });
+                const data = await response.json();
+                result.className = 'result success';
+                result.innerHTML = `<strong>Ответ:</strong> ${data.response}<br>
+                                   <strong>Источники:</strong> ${data.sources.join(', ')}<br>
+                                   <strong>Токены:</strong> ${JSON.stringify(data.tokens)}`;
+            } catch (error) {
+                result.className = 'result error';
+                result.innerHTML = `Ошибка: ${error.message}`;
+            }
+        }
+        
+        async function testDocument() {
+            const title = document.getElementById('docTitle').value;
+            const content = document.getElementById('docContent').value;
+            const result = document.getElementById('doc-result');
+            
+            if (!title || !content) {
+                result.className = 'result error';
+                result.innerHTML = 'Заполните заголовок и содержимое';
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE}/documents/`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        title: title,
+                        content: content
+                    })
+                });
+                const data = await response.json();
+                result.className = 'result success';
+                result.innerHTML = `<strong>Статус:</strong> ${data.status}<br>
+                                   <strong>Сообщение:</strong> ${data.message}<br>
+                                   <strong>ID:</strong> ${data.document_id}`;
+            } catch (error) {
+                result.className = 'result error';
+                result.innerHTML = `Ошибка: ${error.message}`;
+            }
+        }
+        
+        // Автоматическая проверка при загрузке
+        window.onload = () => {
+            testHealth();
+        };
+    </script>
+</body>
+</html>

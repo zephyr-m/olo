@@ -24,6 +24,7 @@ class RAGService:
             return self._text_search(query)
 
         # Поиск в векторном хранилище ChromaDB
+        # ArangoDB временно отключена по запросу
         try:
             found_docs = embedding_service.search_documents_in_store(query_embedding)
 
@@ -37,85 +38,24 @@ class RAGService:
 
         except Exception as e:
             logger.error(f"Ошибка поиска документов в ChromaDB: {sanitize_log_input(str(e))}")
-            # Fallback на текстовый поиск
-            return self._text_search(query)
+            # ArangoDB отключена, возвращаем пустой список
+            return []
     
     def _text_search(self, query: str) -> List[Dict[str, Any]]:
-        """Fallback текстовый поиск"""
-        db = db_manager.get_database()
-        if not db:
-            return []
-        
-        # Оптимизированный полнотекстовый поиск
-        from database.queries import OptimizedQueries
-        search_query = OptimizedQueries.search_documents_fulltext(query)
-        
-        try:
-            cursor = db.aql.execute(
-                search_query, 
-                bind_vars={'search_text': query}
-            )
-            return list(cursor)
-        except ArangoError as e:
-            logger.error(f"Ошибка текстового поиска: {sanitize_log_input(str(e))}")
-            return []
+        """Fallback текстовый поиск (временно отключен)"""
+        logger.warning("ArangoDB text search is temporarily disabled.")
+        return []
     
     def get_chat_history(self, user_id: str) -> List[Dict[str, Any]]:
-        """Получение истории чата"""
-        db = db_manager.get_database()
-        if not db:
-            return []
-        
-        history_query = """
-        FOR chat IN chat_sessions
-            FILTER chat.user_id == @user_id
-            SORT chat.created_at ASC
-            LIMIT @limit
-            RETURN {
-                message: chat.message,
-                response: chat.response,
-                created_at: chat.created_at
-            }
-        """
-        
-        try:
-            cursor = db.aql.execute(
-                history_query,
-                bind_vars={
-                    'user_id': user_id,
-                    'limit': settings.chat_history_limit
-                }
-            )
-            return list(cursor)
-        except ArangoError as e:
-            logger.error(f"Ошибка получения истории: {sanitize_log_input(str(e))}")
-            return []
+        """Получение истории чата (временно отключено)"""
+        logger.warning("ArangoDB chat history is temporarily disabled.")
+        return []
     
     def save_chat_session(self, user_id: str, message: str, response: str, 
                          model: str, tokens: Dict, cost: Dict, docs_count: int) -> bool:
-        """Сохранение сессии чата"""
-        db = db_manager.get_database()
-        if not db:
-            return False
-        
-        chat_data = {
-            "user_id": user_id,
-            "message": message,
-            "response": response,
-            "model": model,
-            "tokens": tokens,
-            "cost": cost,
-            "found_docs_count": docs_count,
-            "created_at": get_utc_now().isoformat()
-        }
-        
-        try:
-            collection = db.collection('chat_sessions')
-            collection.insert(chat_data)
-            return True
-        except ArangoError as e:
-            logger.error(f"Ошибка сохранения чата: {sanitize_log_input(str(e))}")
-            return False
+        """Сохранение сессии чата (временно отключено)"""
+        logger.warning("ArangoDB chat session saving is temporarily disabled.")
+        return True
     
     def build_prompt(self, message: str, history: List[Dict], docs: List[Dict]) -> str:
         """Построение промпта для AI"""

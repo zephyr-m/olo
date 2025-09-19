@@ -1,6 +1,6 @@
 // Конфигурация приложения
 const CONFIG = {
-    API_BASE: 'http://localhost:8003',
+    API_BASE: 'http://localhost:8004',
     
     MODELS: {
         'gemini-2.5-flash': {
