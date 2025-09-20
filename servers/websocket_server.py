@@ -47,7 +47,11 @@ router = APIRouter()
 @router.websocket("/ws")
 async def websocket_endpoint_simple(websocket: WebSocket):
     """WebSocket endpoint для живого чата (без user_id)"""
-    user_id = f"user_{len(manager.active_connections) + 1}"
+    # Создаем персистентный user_id на основе IP и времени
+    client_ip = websocket.client.host if websocket.client else "unknown"
+    import hashlib, time
+    user_id = f"user_{hashlib.md5(f'{client_ip}_{int(time.time()/3600)}'.encode()).hexdigest()[:8]}"
+    
     await manager.connect(websocket, user_id)
     
     try:
@@ -55,6 +59,9 @@ async def websocket_endpoint_simple(websocket: WebSocket):
             # Получаем сообщение от клиента
             data = await websocket.receive_text()
             message_data = json.loads(data)
+            
+            # Добавляем user_id в сообщение
+            message_data["user_id"] = user_id
             
             message_type = message_data.get("type")
             

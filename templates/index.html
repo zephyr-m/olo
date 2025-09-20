@@ -403,6 +403,98 @@
             font-size: 0.75rem;
         }
 
+        /* System Control */
+        .system-control-section {
+            margin-bottom: 2rem;
+        }
+
+        .control-panel {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .control-buttons {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .btn-control {
+            padding: 1rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-control:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .btn-control:active {
+            transform: translateY(0);
+        }
+
+        .btn-control.loading {
+            opacity: 0.7;
+            pointer-events: none;
+        }
+
+        .btn-control.loading::after {
+            content: '';
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: rgba(255,255,255,0.8);
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        .btn-info {
+            background: #06b6d4;
+            color: white;
+        }
+
+        .btn-info:hover {
+            background: #0891b2;
+        }
+
+        .control-status {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+            padding: 1rem;
+            text-align: center;
+        }
+
+        .status-message {
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .status-message.success {
+            color: var(--success);
+        }
+
+        .status-message.error {
+            color: var(--error);
+        }
+
+        .status-message.warning {
+            color: var(--warning);
+        }
+
         /* Notifications */
         .notification {
             position: fixed;
@@ -628,6 +720,52 @@
                 </div>
             </div>
 
+            <!-- System Control -->
+            <section class="system-control-section">
+                <h2 class="section-title">
+                    <svg class="nav-icon" viewBox="0 0 24 24">
+                        <path d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 100 4m0-4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 100 4m0-4v2m0-6V4"/>
+                    </svg>
+                    Управление системой
+                </h2>
+                
+                <div class="control-panel">
+                    <div class="control-buttons">
+                        <button class="btn btn-primary btn-control" onclick="controlSystem('start_all')" id="startAllBtn">
+                            <svg class="nav-icon" viewBox="0 0 24 24">
+                                <path d="M8 5v14l11-7z"/>
+                            </svg>
+                            🚀 Запустить всё
+                        </button>
+                        
+                        <button class="btn btn-secondary btn-control" onclick="controlSystem('stop_all')" id="stopAllBtn">
+                            <svg class="nav-icon" viewBox="0 0 24 24">
+                                <path d="M6 4h4v16H6zM14 4h4v16h-4z"/>
+                            </svg>
+                            ⏹️ Остановить всё
+                        </button>
+                        
+                        <button class="btn btn-warning btn-control" onclick="controlSystem('restart_all')" id="restartAllBtn">
+                            <svg class="nav-icon" viewBox="0 0 24 24">
+                                <path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                            </svg>
+                            🔄 Перезапустить всё
+                        </button>
+                        
+                        <button class="btn btn-info btn-control" onclick="updateSystemStatus()" id="refreshBtn">
+                            <svg class="nav-icon" viewBox="0 0 24 24">
+                                <path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                            </svg>
+                            📊 Обновить статус
+                        </button>
+                    </div>
+                    
+                    <div class="control-status" id="controlStatus">
+                        <div class="status-message">Готов к управлению системой</div>
+                    </div>
+                </div>
+            </section>
+
             <!-- Services -->
             <section class="services-section">
                 <h2 class="section-title">
@@ -818,7 +956,7 @@
 
         async function checkSystemStatus() {
             try {
-                const response = await fetch('http://localhost:8004/health');
+                const response = await fetch('http://localhost:8005/health');
                 const data = await response.json();
                 
                 updateMetric('api', 'Online', 'healthy', 'FastAPI server running');
@@ -890,7 +1028,7 @@
 
         // Service actions
         function openService(path) {
-            window.open(`http://localhost:8004${path}`, '_blank');
+            window.open(`http://localhost:8005${path}`, '_blank');
         }
 
         function runTests() {
@@ -926,6 +1064,118 @@
         function showLogs() {
             showNotification('Opening log viewer...', 'success');
             // In real implementation, this would open a log viewer
+        }
+
+        // System Control Functions
+        async function controlSystem(action) {
+            const buttons = ['startAllBtn', 'stopAllBtn', 'restartAllBtn', 'refreshBtn'];
+            const activeBtn = action === 'start_all' ? 'startAllBtn' : 
+                            action === 'stop_all' ? 'stopAllBtn' : 
+                            action === 'restart_all' ? 'restartAllBtn' : 'refreshBtn';
+            
+            // Disable all buttons and show loading
+            buttons.forEach(btnId => {
+                const btn = document.getElementById(btnId);
+                if (btn) {
+                    btn.classList.add('loading');
+                    btn.disabled = true;
+                }
+            });
+
+            try {
+                const statusEl = document.getElementById('controlStatus');
+                statusEl.innerHTML = '<div class="status-message">Выполняется операция...</div>';
+                
+                if (action === 'refresh') {
+                    await updateSystemStatus();
+                    showNotification('Статус системы обновлен', 'success');
+                    statusEl.innerHTML = '<div class="status-message success">Статус системы обновлен</div>';
+                } else {
+                    const response = await fetch('http://localhost:8005/system/control', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ action: action })
+                    });
+
+                    const data = await response.json();
+                    
+                    if (response.ok && data.success) {
+                        let message = '';
+                        switch(action) {
+                            case 'start_all':
+                                message = '🚀 Все сервисы запущены успешно!';
+                                break;
+                            case 'stop_all':
+                                message = '⏹️ Все сервисы остановлены';
+                                break;
+                            case 'restart_all':
+                                message = '🔄 Все сервисы перезапущены!';
+                                break;
+                        }
+                        showNotification(message, 'success');
+                        statusEl.innerHTML = `<div class="status-message success">${message}</div>`;
+                        
+                        // Update system status after operation
+                        setTimeout(updateSystemStatus, 2000);
+                    } else {
+                        throw new Error(data.detail || 'Операция не выполнена');
+                    }
+                }
+            } catch (error) {
+                console.error('System control error:', error);
+                showNotification(`Ошибка: ${error.message}`, 'error');
+                const statusEl = document.getElementById('controlStatus');
+                statusEl.innerHTML = `<div class="status-message error">Ошибка: ${error.message}</div>`;
+            } finally {
+                // Re-enable all buttons
+                buttons.forEach(btnId => {
+                    const btn = document.getElementById(btnId);
+                    if (btn) {
+                        btn.classList.remove('loading');
+                        btn.disabled = false;
+                    }
+                });
+            }
+        }
+
+        async function updateSystemStatus() {
+            try {
+                const response = await fetch('http://localhost:8005/system/status');
+                const data = await response.json();
+                
+                // Update metrics based on detailed system status
+                const services = data.services || {};
+                
+                updateMetric('api', 'Online', 'healthy', 'FastAPI server running');
+                
+                updateMetric('gemini', 
+                    services.gemini?.status === 'healthy' ? 'Connected' : 'Offline',
+                    services.gemini?.status === 'healthy' ? 'healthy' : 'error',
+                    services.gemini?.status === 'healthy' ? 'AI model available' : 'Check API key'
+                );
+                
+                updateMetric('db',
+                    services.chromadb?.status === 'healthy' ? 
+                        `${services.chromadb.documents || 0} docs` : 'Offline',
+                    services.chromadb?.status === 'healthy' ? 'healthy' : 'error',
+                    services.chromadb?.status === 'healthy' ? 
+                        `ChromaDB: ${services.chromadb.collections || 0} collections` : 'Vector store error'
+                );
+                
+                updateMetric('mcp',
+                    services.chat_memory?.status === 'healthy' ? 'Active' : 'Warning',
+                    services.chat_memory?.status === 'healthy' ? 'healthy' : 'warning',
+                    services.chat_memory?.status === 'healthy' ? 
+                        `Memory: ${services.chat_memory.users || 0} users` : 'Memory service error'
+                );
+                
+            } catch (error) {
+                console.error('Status update error:', error);
+                // Fallback to basic health check
+                await checkSystemStatus();
+            }
         }
 
         // Initialize

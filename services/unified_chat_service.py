@@ -8,6 +8,7 @@ from database.connection import db_manager
 from services.unified_mcp_service import unified_mcp_service
 from services.gemini_service import gemini_service
 from services.rag_service import rag_service
+from services.chat_memory import chat_memory
 from utils.datetime_utils import get_utc_now, format_datetime
 from utils.validators import sanitize_log_input
 from utils.cache import cached, cache_key_for_search
@@ -67,6 +68,15 @@ class UnifiedChatService:
     
     async def _get_chat_history(self, user_id: str, limit: int = 15) -> List[Dict[str, Any]]:
         """Получение истории чата"""
+        # Сначала пробуем получить из chat_memory (файловое хранилище)
+        try:
+            memory_history = chat_memory.get_chat_history(user_id, limit)
+            if memory_history:
+                logger.info(f"📚 Загружена история из памяти для пользователя: {sanitize_log_input(user_id)} ({len(memory_history)} сообщений)")
+                return memory_history
+        except Exception as e:
+            logger.error(f"Ошибка загрузки из памяти: {e}")
+        
         # При отключенной ArangoDB возвращаем пустую историю
         if settings.disable_arangodb:
             logger.info(f"Chat history empty (ArangoDB disabled) for user: {sanitize_log_input(user_id)}")
@@ -166,6 +176,18 @@ class UnifiedChatService:
     
     def _build_prompt(self, message: str, history: List[Dict], docs: List[Dict]) -> str:
         """Построение промпта для AI"""
+        # Получаем контекст пользователя (имя, предпочтения)
+        user_context = chat_memory.get_user_context(
+            # Попробуем извлечь user_id из истории или использовать default
+            history[0].get("metadata", {}).get("user_id", "default") if history else "default"
+        )
+        
+        context_info = ""
+        if user_context:
+            if "name" in user_context:
+                context_info = f"Пользователя зовут {user_context['name']}. "
+            # Можно добавить другие предпочтения
+        
         history_text = ""
         if history:
             history_text = "История разговора:\n"
@@ -175,17 +197,18 @@ class UnifiedChatService:
         if docs:
             context = "\n\n".join([f"Документ '{doc['title']}':\n{doc['content']}" for doc in docs])
             return f"""
-{history_text}Контекст из базы знаний:
+{context_info}{history_text}Контекст из базы знаний:
 {context}
 
 Текущий вопрос пользователя: {message}
 
 Ответь на текущий вопрос, учитывая историю разговора и контекст из документов.
+{f"Обращайся к пользователю по имени {user_context['name']}." if user_context.get('name') else ""}
 Отвечай на русском языке, дружелюбно и полезно.
 """
         else:
             return f"""
-{history_text}Текущий вопрос пользователя: {message}
+{context_info}{history_text}Текущий вопрос пользователя: {message}
 
 У тебя есть доступ к MCP инструментам:
 - create_collection(имя) - создать коллекцию
@@ -195,6 +218,7 @@ class UnifiedChatService:
 - web_search(запрос) - поиск в интернете
 
 Если пользователь просит выполнить действие с БД или найти что-то в интернете, ответь: "MCP_CALL: имя_функции(параметры)"
+{f"Обращайся к пользователю по имени {user_context['name']}." if user_context.get('name') else ""}
 Отвечай на русском языке, будь полезным и по делу.
 """
     
@@ -243,9 +267,23 @@ class UnifiedChatService:
     ) -> bool:
         """Сохранение сессии чата"""
         try:
+            # Сохраняем в память чата (файловое хранилище)
+            chat_memory.save_message(
+                user_id=user_id,
+                message=message,
+                response=response_data["response"],
+                metadata={
+                    "user_id": user_id,
+                    "model": response_data.get("tokens", {}).get("model", "unknown"),
+                    "tokens": response_data.get("tokens", {}),
+                    "cost": response_data.get("cost", {}),
+                    "found_docs_count": docs_count
+                }
+            )
+            
             # При отключенной ArangoDB просто логируем
             if settings.disable_arangodb:
-                logger.info(f"Chat session logged (ArangoDB disabled): user={sanitize_log_input(user_id)}, docs_found={docs_count}")
+                logger.info(f"💾 Chat session saved to memory: user={sanitize_log_input(user_id)}, docs_found={docs_count}")
                 return True
             
             db = db_manager.get_database()

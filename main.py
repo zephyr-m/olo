@@ -11,7 +11,7 @@ from database.connection import db_manager
 from core.bootstrap import bootstrap_services
 from core.logging import setup_logging
 from core.middleware import TracingMiddleware, MetricsMiddleware
-from routers import chat, documents, health, embeddings, monitoring, security
+from routers import chat, documents, health, embeddings, monitoring, security, system
 from servers.websocket_server import router as websocket_router  # ✅ Включили WebSocket!
 
 # Настройка логирования
@@ -65,6 +65,7 @@ app.include_router(chat.router)
 app.include_router(documents.router)
 app.include_router(embeddings.router)
 app.include_router(monitoring.router)
+app.include_router(system.router)  # ✅ Система управления!
 app.include_router(websocket_router)  # ✅ Подключили WebSocket!
 
 # Статические файлы
